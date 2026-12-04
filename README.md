@@ -8,10 +8,14 @@
 
 ## 里面有什么
 
-| 包 | 内容 | 依赖 |
+单个包，装一次全都有：
+
+| 目录 | 内容 | 依赖 |
 |---|---|---|
-| `packages/core` | 弹簧物理、橡皮筋阻尼、拖拽绑定、SVG 折射引擎 | 无（纯 TS + DOM） |
-| `packages/ui` | `LiquidGlass` 组件、设计令牌、玻璃样式、动效预设 | React 19 |
+| `src/core` | 弹簧物理、橡皮筋阻尼、拖拽绑定、SVG 折射引擎 | 无（纯 TS + DOM） |
+| `src/glass` | `LiquidGlass` 组件 + `useGlass` hook | React 19 |
+| `src/styles` | 设计令牌、玻璃样式、中性暗色主题 | CSS |
+| `src/motion` | 动效预设（弹簧参数集中在这） | 无 |
 
 ### 液态玻璃是真折射，不是模糊
 
@@ -31,13 +35,13 @@
 ## 安装
 
 ```bash
-pnpm add github:kurumi1ksllq/ui-kit#v0.1.0
+pnpm add github:kurumi1ksllq/ui-kit#v0.2.0
 ```
 
 或者本地开发时用 `file:` 引用，改完立刻生效：
 
 ```json
-{ "dependencies": { "@kurumi1ksllq/ui-kit": "file:../ui-kit/packages/ui" } }
+{ "dependencies": { "@kurumi1ksllq/ui-kit": "file:../ui-kit" } }
 ```
 
 ---

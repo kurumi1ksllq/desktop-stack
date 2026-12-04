@@ -7,18 +7,7 @@ settings:
 importers:
 
   .:
-    devDependencies:
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-
-  packages/core: {}
-
-  packages/ui:
     dependencies:
-      '@kurumi1ksllq/ui-kit-core':
-        specifier: workspace:*
-        version: link:../core
       react:
         specifier: '>=19.0.0'
         version: 19.3.1
@@ -32,6 +21,9 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
 packages:
 
