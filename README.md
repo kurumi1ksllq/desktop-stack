@@ -35,7 +35,7 @@
 ## 安装
 
 ```bash
-pnpm add github:kurumi1ksllq/ui-kit#v0.2.0
+pnpm add github:kurumi1ksllq/ui-kit#v0.2.1
 ```
 
 或者本地开发时用 `file:` 引用，改完立刻生效：
