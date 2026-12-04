@@ -146,6 +146,27 @@ import { SPRING_STANDARD, SPRING_BOUNCY, SPRING_LAYOUT, FADE_UP } from '@kurumi1
 
 ---
 
+## 本地预览（Ladle）
+
+```bash
+pnpm install
+pnpm ladle
+```
+
+打开 http://localhost:6100，左侧能看到全部 stories：
+
+| story | 看什么 |
+|---|---|
+| `liquid-glass--refraction-vs-blur` | 真折射 vs 纯模糊，并排对比 |
+| `liquid-glass--panel` | 完整折射，看边缘弯折 |
+| `liquid-glass--all-tiers` | 四档并排 |
+| `liquid-glass--chip` / `menu` / `modal` | 各档单独看 |
+
+> pnpm 11 用 `allowBuilds`（旧版是 `onlyBuiltDependencies`）放行 `esbuild`/`@swc/core`/`msw` 的构建脚本，
+> 配置在 `pnpm-workspace.yaml`。不加这一项，`ladle` 启动时的依赖校验会失败。
+
+---
+
 ## 许可
 
 MIT。
