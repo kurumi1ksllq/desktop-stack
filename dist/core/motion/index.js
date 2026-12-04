@@ -1,3 +1,3 @@
-export { springValue, rubberBand } from './spring';
-export { bindDrag, vibrateOnTouch } from './drag';
+export { springValue, rubberBand } from './spring.js';
+export { bindDrag, vibrateOnTouch } from './drag.js';
 //# sourceMappingURL=index.js.map

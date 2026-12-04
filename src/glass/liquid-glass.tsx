@@ -1,6 +1,6 @@
 import type { CSSProperties, ElementType, ReactNode, Ref } from 'react';
-import type { GlassConfig } from '../core';
-import { useGlass } from './use-glass';
+import type { GlassConfig } from '../core/index.js';
+import { useGlass } from './use-glass.js';
 
 export type GlassTier = 'chip' | 'panel' | 'menu' | 'modal';
 

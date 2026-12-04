@@ -3,4 +3,4 @@ export {
   GLASS_PRESET,
   type GlassConfig,
   type GlassHandle,
-} from './refraction';
+} from './refraction.js';

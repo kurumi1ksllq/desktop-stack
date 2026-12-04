@@ -1,5 +1,5 @@
 import { jsx as _jsx } from "react/jsx-runtime";
-import { useGlass } from './use-glass';
+import { useGlass } from './use-glass.js';
 /**
  * 液态玻璃面板。
  *

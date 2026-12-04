@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { attachLiquidGlass, } from '../core';
+import { attachLiquidGlass, } from '../core/index.js';
 /**
  * 把一个元素的 backdrop 换成真折射。
  *

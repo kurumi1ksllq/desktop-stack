@@ -1,6 +1,6 @@
 {
   "name": "@kurumi1ksllq/ui-kit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Liquid glass panels, spring physics and neutral dark tokens for React / Electron.",
   "type": "module",
   "main": "./dist/index.js",
@@ -14,8 +14,16 @@
     "./styles/glass.css": "./src/styles/glass.css",
     "./styles/themes/neutral.css": "./src/styles/themes/neutral.css"
   },
-  "files": ["dist", "src/styles", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md"],
-  "sideEffects": ["*.css"],
+  "files": [
+    "dist",
+    "src/styles",
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit"
@@ -29,7 +37,14 @@
     "@types/react-dom": "19.3.0",
     "typescript": "5.9.3"
   },
-  "keywords": ["liquid-glass", "glass", "spring", "electron", "react", "design-system"],
+  "keywords": [
+    "liquid-glass",
+    "glass",
+    "spring",
+    "electron",
+    "react",
+    "design-system"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

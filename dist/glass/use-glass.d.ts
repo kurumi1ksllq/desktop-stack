@@ -1,4 +1,4 @@
-import { type GlassConfig } from '../core';
+import { type GlassConfig } from '../core/index.js';
 /**
  * 把一个元素的 backdrop 换成真折射。
  *

@@ -1,5 +1,5 @@
 import type { CSSProperties, ElementType, ReactNode, Ref } from 'react';
-import type { GlassConfig } from '../core';
+import type { GlassConfig } from '../core/index.js';
 export type GlassTier = 'chip' | 'panel' | 'menu' | 'modal';
 export interface LiquidGlassProps {
     /**
