@@ -1,5 +1,0 @@
-# pnpm 11 用 allowBuilds（旧版是 onlyBuiltDependencies）
-allowBuilds:
-  '@swc/core': true
-  esbuild: true
-  msw: true

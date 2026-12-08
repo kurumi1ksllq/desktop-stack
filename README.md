@@ -292,20 +292,30 @@ desktop-stack/
 │   ├── glass-demo.png        ← 实测截图
 │   └── refraction-vs-blur.png← SVG 方案 vs 纯 blur 对照
 ├── scripts/
+│   ├── verify.mjs            ← 零依赖自检：必需文件 / 样式写法 / 无 JS 依赖
 │   └── run-electron.ps1      ← 干净环境块启动 Electron + 截图
-├── src/                      ← 可选的 React 封装（旧 ui-kit 保留）
-├── dist/                     ← src 的编译产物
-└── 液态玻璃技术栈.md          ← 本文档
+├── package.json              ← 只导出 styles/liquid-glass.css
+├── LICENSE
+├── THIRD-PARTY-NOTICES.md
+└── README.md                 ← 本文档
 ```
+
+**没有 `src/`、没有 `dist/`、没有构建步骤。** 整个仓库就是「一个 CSS 文件 + 一个示例页 + 一份文档」。
+
+原本的 React 封装（`LiquidGlass` 组件、`useGlass` hook、spring/drag 工具）和 SVG `feDisplacementMap` 折射引擎已经删除 —— 理由见 §8 和下面的迁移说明。
 
 ---
 
 ## 10. 复跑验证
 
 ```powershell
-# 浏览器：直接打开 examples/glass-demo.html
+# 1. 仓库自检（零依赖，确认样式与示例都在且没被改坏）
+node scripts/verify.mjs
+# 期望：[verify] OK — 5 个必需文件齐全，样式与示例通过检查
 
-# Electron（如果需要截图验证）
+# 2. 浏览器：直接打开 examples/glass-demo.html
+
+# 3. Electron（需要截图验证时；目录下要先有 electron 运行时）
 .\scripts\run-electron.ps1 -Page glass-demo.html -Out shot.png
 ```
 
@@ -339,4 +349,21 @@ desktop-stack/
 MIT。
 
 液态玻璃样式改写自 [gitee.com/greyd097/yzrt](https://gitee.com/greyd097/yzrt) 的「纯 CSS 液态玻璃」。
-React 封装部分的上游链条见 `THIRD-PARTY-NOTICES.md`。
+完整的上游链条见 `THIRD-PARTY-NOTICES.md`。
+
+---
+
+## 附：从旧 ui-kit 迁移
+
+仓库原名 `ui-kit`，是一个 React 组件库（`LiquidGlass` 组件 + SVG 折射引擎 + 弹簧物理）。
+2026-12-08 起改为纯 CSS 技术栈仓库，**旧的 npm 包内容全部移除**。
+
+| 旧的东西 | 现在怎么办 |
+|---|---|
+| `import { LiquidGlass } from '@kurumi1ksllq/ui-kit'` | 改用 `<div class="glass glass--panel">` + 引入 `styles/liquid-glass.css` |
+| `import { attachLiquidGlass } from '@kurumi1ksllq/ui-kit/core'` | 直接删掉，不需要 JS |
+| `@kurumi1ksllq/ui-kit/styles/glass.css` | 换成 `styles/liquid-glass.css` |
+| `springValue` / `rubberBand` / `bindDrag` | 已删除；需要弹簧动画请用 `motion` 库或自己写 |
+| `GLASS_PRESET` / `feDisplacementMap` | 已删除，实测无效（见 §8） |
+
+如果你在用旧的 React 包，锁在 `ui-kit` 旧提交上即可，别升级。新版不提供 React 封装。
