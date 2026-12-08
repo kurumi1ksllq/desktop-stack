@@ -1,0 +1,262 @@
+/* ============================================================================
+ * liquid-glass.css —— 纯 CSS 液态玻璃
+ * ----------------------------------------------------------------------------
+ * 来源：https://gitee.com/greyd097/yzrt 「纯 CSS 液态玻璃」的通用化重写
+ * 许可：MIT
+ *
+ * 特性：
+ *   - 零依赖、零 JS、零 SVG filter
+ *   - 只用 backdrop-filter: blur() + 多层 inset 阴影 + 对角高光
+ *   - 明暗两套主题，只靠覆盖 CSS 变量切换
+ *   - 4 个尺寸预设（icon / pill / card / chip），改 3 个变量就能自定义
+ *
+ * 已验证：Electron 45.3.3 / Chromium 渲染进程 / Windows x64（截图确认）
+ *
+ * 最小用法：
+ *   <link rel="stylesheet" href="liquid-glass.css">
+ *   <body class="glass-page">
+ *     <div class="glass-stage">
+ *       <div class="glass glass--pill">Get started</div>
+ *     </div>
+ *   </body>
+ *
+ * 三层结构不能省：
+ *   .glass-page    页面背景（必须有内容可折）
+ *     └ .glass-stage   对比度放大层
+ *         └ .glass     玻璃本身
+ * ========================================================================== */
+
+/* ============================================================
+ * 1. 可调参数（全部集中在这里，改这些就够了）
+ * ============================================================ */
+:root {
+  /* —— 尺寸 —— */
+  --glass-w: 100px;
+  --glass-h: 100px;
+  --glass-r: 9999px;          /* 9999px = 胶囊；20~28px = 圆角卡片 */
+
+  /* —— 高光形状 —— */
+  --glass-taper: 25%;         /* 对角高光起始位置，越小高光越长；卡片建议 28~32% */
+
+  /* —— 质感 —— */
+  --glass-tint: rgba(255, 255, 255, 0.04);     /* 玻璃底色的乳白度 */
+  --glass-rim: rgba(255, 255, 255, 0.9);       /* 内边缘硬高光（玻璃厚度） */
+  --glass-rim-soft: rgba(255, 255, 255, 0.55); /* 内边缘软高光 */
+  --glass-inner-shadow: rgba(0, 0, 0, 0.8);    /* 内圈阴影（凹透镜感） */
+  --glass-outer-shadow: rgba(0, 0, 0, 0.2);    /* 外投影 */
+  --glass-blur: 2px;                           /* 背景模糊量，2px 最能看出折射 */
+  --glass-brightness: 0.9;                     /* 整体压暗，让高光更突出 */
+  --glass-contrast: 3;                         /* 父层全局对比，放大折射边缘 */
+
+  /* —— 页面背景（示例用，可以删） —— */
+  --glass-bg: #f3f3f3;
+  --glass-grid: #e1e1e1;
+}
+
+/* ============================================================
+ * 2. 父层：对比度放大
+ *    这是整个效果的"放大器"。没有它，模糊边缘会糊成一片，看不出弯折。
+ *    必须包住所有 .glass 元素，且不能放在 .glass 自己身上。
+ * ============================================================ */
+.glass-stage {
+  filter: contrast(var(--glass-contrast));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3rem;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem;
+}
+
+/* ============================================================
+ * 3. 玻璃本体
+ * ============================================================ */
+.glass {
+  --w: var(--glass-w);
+  --h: var(--glass-h);
+  --r: var(--glass-r);
+  --tr: var(--glass-taper);
+
+  position: relative;
+  z-index: 500;
+  width: var(--w);
+  height: var(--h);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: var(--r);
+
+  /* 极细的双色描边：比纯白边更"薄" */
+  border: 1px double rgba(51, 51, 51, 0.08);
+  background: var(--glass-tint);
+
+  /* 关键 1：模糊背景。不是 url(#svg)，就是普通 blur */
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  filter: brightness(var(--glass-brightness));
+
+  /* 关键 2：五层 inset 阴影 = 玻璃厚度
+     两对斜对角（硬 + 软）+ 一圈内阴影 + 外投影 */
+  box-shadow:
+    inset 2px -2px 1px -1px var(--glass-rim),
+    inset -2px 2px 1px -1px var(--glass-rim),
+    inset 6px -6px 1px -6px var(--glass-rim-soft),
+    inset -6px 6px 1px -6px var(--glass-rim-soft),
+    inset 0 0 2px var(--glass-inner-shadow),
+    0 4px 8px var(--glass-outer-shadow);
+
+  cursor: pointer;
+  transition-property: transform, box-shadow, filter;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 按下反馈：轻微下沉，不要超过 3% */
+.glass:active {
+  transform: scale(0.97);
+  filter: brightness(calc(var(--glass-brightness) - 0.05));
+}
+
+/* 焦点环：键盘可达性不能省 */
+.glass:focus-visible,
+.glass:has(> :focus-visible) {
+  outline: 2px solid #3e3e3e;
+  outline-offset: 3px;
+}
+
+/* 图标：软投影让它浮在玻璃上，而不是贴在上面 */
+.glass svg,
+.glass > img {
+  width: 28px;
+  filter: drop-shadow(0 25px 3px rgba(102, 102, 102, 0.2));
+}
+.glass > span {
+  filter: drop-shadow(0 25px 3px rgba(102, 102, 102, 0.15));
+}
+
+/* ---- 关键 3：内圈描边（凹透镜感） ---- */
+.glass::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 35%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(var(--w) - 16px);
+  height: calc(var(--h) - 16px);
+  border-radius: var(--r);
+  border: 1px solid rgba(0, 0, 0, 0.9);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+/* ---- 关键 4：45° 对角高光扫过 ---- */
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 501;
+  width: var(--w);
+  height: var(--h);
+  border-radius: var(--r);
+  filter: blur(3px);
+  background: linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.8) 0%,
+    transparent var(--tr),
+    transparent calc(100% - var(--tr)),
+    rgba(255, 255, 255, 0.8) 100%
+  );
+  pointer-events: none;
+}
+
+/* ---- 可选：内层细描边，大尺寸卡片用 ---- */
+.glass-ring {
+  position: absolute;
+  width: calc(var(--w) - 9px);
+  height: calc(var(--h) - 9px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--r);
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+/* ============================================================
+ * 4. 尺寸预设
+ * ============================================================ */
+.glass--icon { --glass-w: 100px; --glass-h: 100px; --glass-r: 9999px; }
+.glass--pill { --glass-w: 320px; --glass-h: 100px; --glass-r: 9999px; --glass-taper: 15%; }
+.glass--card { --glass-w: 320px; --glass-h: 180px; --glass-r: 28px;   --glass-taper: 30%; }
+.glass--chip { --glass-w: 96px;  --glass-h: 36px;  --glass-r: 9999px; --glass-taper: 22%; }
+
+/* 大尺寸卡片的内圈要收一点，否则会糊 */
+.glass--card::before {
+  width: calc(var(--w) - 24px);
+  height: calc(var(--h) - 24px);
+  top: 40%;
+}
+
+/* ============================================================
+ * 5. 暗色主题：只覆盖变量，不碰任何规则
+ * ============================================================ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --glass-bg: #121214;
+    --glass-grid: #2a2a2e;
+    --glass-tint: rgba(255, 255, 255, 0.06);
+    --glass-rim: rgba(255, 255, 255, 0.9);
+    --glass-rim-soft: rgba(255, 255, 255, 0.45);
+    --glass-inner-shadow: rgba(0, 0, 0, 0.9);
+    --glass-outer-shadow: rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* 手动切换：<html class="dark"> */
+.dark {
+  --glass-bg: #121214;
+  --glass-grid: #2a2a2e;
+  --glass-tint: rgba(255, 255, 255, 0.06);
+  --glass-rim: rgba(255, 255, 255, 0.9);
+  --glass-rim-soft: rgba(255, 255, 255, 0.45);
+  --glass-inner-shadow: rgba(0, 0, 0, 0.9);
+  --glass-outer-shadow: rgba(0, 0, 0, 0.45);
+}
+
+/* ============================================================
+ * 6. 无障碍
+ * ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .glass { transition: none; }
+  .glass:active { transform: none; }
+}
+
+@media (prefers-contrast: more) {
+  .glass {
+    border-color: rgba(0, 0, 0, 0.4);
+    box-shadow:
+      inset 0 0 0 2px rgba(0, 0, 0, 0.6),
+      0 4px 8px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* ============================================================
+ * 7. 背景（示例，可删）
+ *    必须有"内容可折"：纯色背景上玻璃只会变成一块灰方块
+ * ============================================================ */
+.glass-page {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background-color: var(--glass-bg);
+  background-image:
+    linear-gradient(0deg,
+      transparent 24%, var(--glass-grid) 25%, var(--glass-grid) 26%, transparent 27%,
+      transparent 74%, var(--glass-grid) 75%, var(--glass-grid) 76%, transparent 77%,
+      transparent),
+    linear-gradient(90deg,
+      transparent 24%, var(--glass-grid) 25%, var(--glass-grid) 26%, transparent 27%,
+      transparent 74%, var(--glass-grid) 75%, var(--glass-grid) 76%, transparent 77%,
+      transparent);
+  background-size: 55px 55px;
+}

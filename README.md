@@ -1,169 +1,336 @@
-# UI Kit
+# 液态玻璃 · 技术栈
 
-液态玻璃面板 + 弹簧动效 + 中性暗色令牌，用于 Electron / React 桌面应用。
+> 以后做桌面软件，先看这个仓库就够了。
+>
+> 所有结论都在 **Electron 45.3.3 / Chromium / Windows x64** 里真跑过并截图确认。
+> 标注：**已实测** = 本机跑通；**未验证** = 没在本机确认。
 
-**零业务耦合**，多项目共用。
-
----
-
-## 里面有什么
-
-单个包，装一次全都有：
-
-| 目录 | 内容 | 依赖 |
-|---|---|---|
-| `src/core` | 弹簧物理、橡皮筋阻尼、拖拽绑定、SVG 折射引擎 | 无（纯 TS + DOM） |
-| `src/glass` | `LiquidGlass` 组件 + `useGlass` hook | React 19 |
-| `src/styles` | 设计令牌、玻璃样式、中性暗色主题 | CSS |
-| `src/motion` | 动效预设（弹簧参数集中在这） | 无 |
-
-### 液态玻璃是真折射，不是模糊
-
-用 `feDisplacementMap` 按像素位移背景：**中心保持清晰，边缘强烈弯折**。这跟 `backdrop-filter: blur()` 做出来的磨砂玻璃是两种东西。
-
-| | 磨砂玻璃 | 液态玻璃 |
-|---|---|---|
-| 手段 | `blur(14px)` | 位移贴图 |
-| 中心 | 一片糊 | 保持清晰 |
-| 边缘 | 也是糊 | 强烈弯折 |
-| 观感 | 蒙了一层雾 | 一块有厚度的玻璃 |
-
-**只用 Chromium 渲染。** Electron 天然满足；出 Web 版会自动降级成磨砂玻璃。
+![效果](preview/glass-demo.png)
 
 ---
 
-## 安装
+## 0. 一句话结论
+
+**别用 SVG `feDisplacementMap` 做液态玻璃，用纯 CSS 的 5 层 inset 阴影 + 45° 对角高光。**
+
+| 方案 | 效果 | 可靠性 | 依赖 |
+|---|---|---|---|
+| **纯 CSS**（本仓库 `styles/liquid-glass.css`） | ✅ 已截图确认，边缘弯折明显 | 高，CSS 原生 | **无** |
+| SVG `feDisplacementMap`（旧 ui-kit 方案） | ❌ 实测四个参数变体全部无效，只有模糊没有弯折 | 低 | 需烘焙 1400×1400 贴图 |
+
+---
+
+## 1. 三条命令跑起来
 
 ```bash
-pnpm add github:kurumi1ksllq/ui-kit#v0.2.1
+git clone https://github.com/kurumi1ksllq/desktop-stack.git
+cd desktop-stack
 ```
 
-或者本地开发时用 `file:` 引用，改完立刻生效：
+**不需要安装任何东西。** 直接用浏览器打开 `examples/glass-demo.html` 就能看到效果。
 
-```json
-{ "dependencies": { "@kurumi1ksllq/ui-kit": "file:../ui-kit" } }
+放进你的 Electron / Vite / 任意前端项目：
+
+```html
+<link rel="stylesheet" href="node_modules/@kurumi1ksllq/ui-kit/styles/liquid-glass.css">
 ```
+
+或者直接拷贝 `styles/liquid-glass.css` 这一个文件（**242 行，零依赖**）。
 
 ---
 
-## 快速开始
+## 2. 最小可用结构
 
-```ts
-// main.tsx —— 顺序不能错
-import '@kurumi1ksllq/ui-kit/styles/tokens.css';        // 令牌先
-import '@kurumi1ksllq/ui-kit/styles/themes/neutral.css'; // 主题
-import '@kurumi1ksllq/ui-kit/styles/glass.css';          // 玻璃层后
+```html
+<body class="glass-page">
+  <div class="glass-stage">
+    <div class="glass glass--pill">Get started</div>
+  </div>
+</body>
+```
+
+三层结构**不能省**：
+
+```
+.glass-page       页面背景（必须有内容可折）
+  └ .glass-stage  对比度放大层
+      └ .glass    玻璃本身
+```
+
+| 类名 | 作用 | 能不能改 |
+|---|---|---|
+| `.glass-page` | 背景网格 | 换成你自己的背景，但**必须有明暗变化** |
+| `.glass-stage` | `filter: contrast(3)` | 必须包住玻璃，值可调 |
+| `.glass` | 玻璃本体 | 核心 |
+| `.glass--icon` | 100×100 圆形 | 预设 |
+| `.glass--pill` | 320×100 胶囊 | 预设 |
+| `.glass--card` | 320×180 大圆角 | 预设 |
+| `.glass--chip` | 96×36 小标签 | 预设 |
+
+---
+
+## 3. 四个关键点（原理）
+
+### 关键 1：`filter: contrast(3)` 放在**父层**
+
+```css
+.glass-stage { filter: contrast(3); }
+```
+
+这是整个效果的"放大器"。`backdrop-filter: blur()` 单独用只会得到磨砂玻璃；加了对比度放大后，模糊边缘的明暗差被拉开，**看起来就像折射**。
+
+**必须包住所有玻璃元素**，不能放在 `.glass` 自己身上（会把高光一起放大，发脏）。
+
+### 关键 2：五层 `inset` 阴影 = 玻璃厚度
+
+```css
+box-shadow:
+  inset 2px -2px 1px -1px rgba(255,255,255,.9),   /* 右下硬高光 */
+  inset -2px 2px 1px -1px rgba(255,255,255,.9),   /* 左上硬高光 */
+  inset 6px -6px 1px -6px rgba(255,255,255,.55),  /* 右下软高光（范围更大） */
+  inset -6px 6px 1px -6px rgba(255,255,255,.55),  /* 左上软高光 */
+  inset 0 0 2px rgba(0,0,0,.8),                   /* 一圈内阴影 */
+  0 4px 8px rgba(0,0,0,.2);                       /* 外投影 */
+```
+
+- **两对斜对角**（硬 + 软），不是四边对称高光 —— 这是"有厚度"的来源
+- 第 5 个 `inset 0 0 2px rgba(0,0,0,.8)` 制造**凹透镜的暗边**，没有它玻璃会发飘
+- `spread` 用负数（`-1px` / `-6px`）收窄，让高光只出现在边缘
+
+### 关键 3：`::before` 内圈描边
+
+```css
+.glass::before {
+  content: '';
+  position: absolute;
+  top: 35%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(var(--w) - 16px);
+  height: calc(var(--h) - 16px);
+  border-radius: var(--r);
+  border: 1px solid rgba(0, 0, 0, 0.9);
+  filter: blur(8px);
+}
+```
+
+`blur(8px)` 是关键 —— 不模糊就是一圈脏边，模糊后变成**渐隐内圈阴影**，强化凹透镜感。`top: 35%` 让它偏上，模拟光源在上方。
+
+### 关键 4：`::after` 45° 对角高光
+
+```css
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 501;
+  border-radius: var(--r);
+  filter: blur(3px);
+  background: linear-gradient(
+    45deg,
+    rgba(255,255,255,.8) 0%,
+    transparent var(--tr),
+    transparent calc(100% - var(--tr)),
+    rgba(255,255,255,.8) 100%
+  );
+}
+```
+
+两端的白 + 中间透明 + `blur(3px)` → 一条沿对角线的柔和光带。
+
+`--taper` 控制高光长度：`15%` 短（pill）、`25%` 默认、`30%` 长（card）。
+
+---
+
+## 4. 参数全表
+
+| 变量 | 亮色默认 | 暗色默认 | 作用 |
+|---|---|---|---|
+| `--glass-w` / `--glass-h` | 100px / 100px | 同 | 尺寸 |
+| `--glass-r` | 9999px | 同 | 圆角（9999 = 胶囊） |
+| `--glass-taper` | 25% | 同 | 对角高光长度，越小越长 |
+| `--glass-tint` | `rgba(255,255,255,.04)` | `.06` | 玻璃乳白度 |
+| `--glass-rim` | `rgba(255,255,255,.9)` | 同 | 内边缘硬高光 |
+| `--glass-rim-soft` | `rgba(255,255,255,.55)` | `.45` | 内边缘软高光 |
+| `--glass-inner-shadow` | `rgba(0,0,0,.8)` | `.9` | 内圈暗边 |
+| `--glass-outer-shadow` | `rgba(0,0,0,.2)` | `.45` | 外投影 |
+| `--glass-blur` | 2px | 同 | 背景模糊（2px 最能看出折射） |
+| `--glass-brightness` | 0.9 | 同 | 整体压暗 |
+| `--glass-contrast` | 3 | 同 | 父层对比度（越小越磨砂，越大越"液态"） |
+
+自定义尺寸：
+
+```css
+.glass--nav {
+  --glass-w: 260px;
+  --glass-h: 56px;
+  --glass-r: 16px;
+  --glass-taper: 20%;
+}
 ```
 
 ```html
-<!-- 暗色 -->
-<html class="theme-neutral dark">
+<div class="glass glass--nav">导航</div>
 ```
 
-```tsx
-import { LiquidGlass } from '@kurumi1ksllq/ui-kit';
+---
 
-export function Toolbar() {
-  return (
-    <LiquidGlass tier="panel" style={{ padding: 12 }}>
-      <div className="lg-inset">内容</div>
-    </LiquidGlass>
-  );
+## 5. 五个会咬人的坑
+
+### 坑 1：背景是纯色 → 玻璃变成灰方块
+
+`backdrop-filter` 折的是**背后的东西**。纯色背景上没有任何可折的内容，玻璃只会显示成一块半透明灰块。
+
+**必须**：背景有网格、条纹、图片、渐变的明暗变化。
+
+### 坑 2：`contrast()` 放错层
+
+```css
+.glass { filter: contrast(3); }        /* ❌ 高光也放大，发脏 */
+.glass-stage { filter: contrast(3); }  /* ✅ 父层 */
+```
+
+### 坑 3：`backdrop-filter` 被祖先的 `filter` / `transform` 破坏
+
+祖先有 `filter`、`transform`、`opacity < 1` 时，`backdrop-filter` 可能失效。本方案把 `contrast()` 放在**直接父层**，`.glass` 自己是那个滤镜的"内容"，所以不受影响。
+
+### 坑 4：`::before` / `::after` 没设 `pointer-events: none`
+
+不加的话点不到玻璃，也点不到里面的按钮。
+
+### 坑 5：`transition: all`
+
+```css
+.glass { transition: all .25s; }  /* ❌ 卡且脏 */
+
+.glass {
+  transition-property: transform, box-shadow, filter;
+  transition-duration: 180ms;
 }
 ```
 
 ---
 
-## 四档层级
+## 6. 无障碍
 
-| tier | 用在哪 | 折射 |
-|---|---|---|
-| `chip` | 徽章、标签、列表里批量出现的 | ❌ 只有模糊 |
-| `panel` | 卡片、顶栏、dock | ✅ 完整 | 
-| `menu` | 下拉、气泡 | ✅ + 洗白，保证文字可读 |
-| `modal` | 对话框 | ✅ + 毛玻璃层 |
-
-```tsx
-<LiquidGlass tier="chip">进行中</LiquidGlass>
-<LiquidGlass tier="menu">…</LiquidGlass>
-```
-
----
-
-## 四条铁律
-
-踩过才知道，每条都有人栽过。
-
-### ① 玻璃的子元素不能有背景和边框
-
-```tsx
-// ❌ 不透明填充会盖住折射
-<LiquidGlass><div className="bg-card">…</div></LiquidGlass>
-
-// ✅ 用 lg-inset 清除，或者干脆不设
-<LiquidGlass><div className="lg-inset">…</div></LiquidGlass>
-```
-
-### ② 背景必须有东西可折
-
-玻璃显示的是**背后的内容**。背后一片纯色，它就退化成一块灰方块，然后你会想去加模糊——越加越糟。
-
-**先确认页面在不放玻璃时有内容**（文字、图片、网格），再放玻璃。
-
-### ③ 玻璃本身无彩色
-
-着色是 `oklch(1 0 0 / 7%)` → `2%`，纯白无彩。一旦给 tint 染色，会和背后透上来的颜色打架，面板发浑发脏。
-
-### ④ 同屏玻璃数量上限 8 个
-
-每个折射面要烘焙一张位移贴图。列表里的小件一律用 `tier="chip"`。
-
----
-
-## 调参
-
-| 想要 | 改哪 |
+| 项 | 做法 |
 |---|---|
-| 折射更强/更弱 | `LiquidGlass` 的 `refraction={{ rimIntensity }}` |
-| 更磨砂 | `blurRadius` 调到 8–14（但就不"液态"了） |
-| 换配色 | 只改 `styles/tokens.css` 和 `styles/themes/` |
-| 换圆角 | 改 `--radius-*` |
-
-**位移量是视口宽度的比例**：`rimIntensity: 0.03` 在 1440px 屏幕上约等于 43px 位移。超过 0.05 会把面板内容搅乱。
-
----
-
-## 动效预设
-
-```ts
-import { SPRING_STANDARD, SPRING_BOUNCY, SPRING_LAYOUT, FADE_UP } from '@kurumi1ksllq/ui-kit';
-
-<motion.div transition={SPRING_SNAPPY} />
-<motion.span layoutId="pill" transition={SPRING_LAYOUT} />
-```
-
-用的是 [Motion](https://motion.dev)（原 framer-motion）的 `bounce + duration` 模型。
+| 键盘可达 | 加 `tabindex="0"` + `role="button"`，或直接用 `<button class="glass">` |
+| 焦点环 | `.glass:focus-visible { outline: 2px solid #3e3e3e; outline-offset: 3px }` |
+| 减少动效 | `@media (prefers-reduced-motion: reduce)` 已内置 |
+| 高对比模式 | `@media (prefers-contrast: more)` 已内置 |
+| 文字对比度 | 亮色用 `#3e3e3e`，暗色用 `#f5f5f5`；不要用半透明灰 |
+| 触控区域 | 最小 44×44px；`chip` 预设 96×36 只适合装饰 |
+| 图标语义 | 装饰 SVG 加 `aria-hidden="true"`，功能按钮加 `aria-label` |
 
 ---
 
-## 本地预览（Ladle）
+## 7. 在 Electron 里跑的两个环境坑
 
-```bash
-pnpm install
-pnpm ladle
+### 坑 A：`ELECTRON_RUN_AS_NODE=1` 让 Electron 进 Node 模式
+
+从某些宿主进程（如 IDE、agent 工具）拉起的 shell 里，环境块可能带着 `ELECTRON_RUN_AS_NODE=1`：
+
+- 变量存在 → Electron 进 Node 模式，`require('electron')` 返回**二进制路径字符串**，`app` 是 `undefined`
+- 变量不存在 → 正常启动
+
+而且 `cmd /c "set VAR= && ..."`、`ProcessStartInfo.Environment.Remove()` 都**删不掉**（会被重新注入）。
+
+**解法**：用原始 Win32 `CreateProcessW` 手工构造环境块：
+
+```powershell
+$envBlock = @(
+  "SystemRoot=$env:SystemRoot",
+  "windir=$env:windir",
+  "PATH=$env:PATH",
+  "TEMP=$env:TEMP",
+  "TMP=$env:TMP"
+) -join "`0"   # 双 NUL 结尾，ASCII 环境块格式
 ```
 
-打开 http://localhost:6100，左侧能看到全部 stories：
+完整实现见 `scripts/run-electron.ps1`。
 
-| story | 看什么 |
+### 坑 B：`capturePage()` 不带参数抛 `UnknownVizError`
+
+软件渲染（`gpu_compositing: disabled_software`）下：
+
+```js
+await win.webContents.capturePage();                                     // ❌ UnknownVizError
+await win.webContents.capturePage({ x: 0, y: 0, width: W, height: H });  // ✅ 必须传 region
+```
+
+---
+
+## 8. 为什么不用 SVG `feDisplacementMap`
+
+旧方案（ui-kit 的 `refraction.ts`）用 `feDisplacementMap` 烘焙位移贴图，理论上能做到真折射。实测在本机：
+
+| 测试 | 结果 |
 |---|---|
-| `liquid-glass--refraction-vs-blur` | 真折射 vs 纯模糊，并排对比 |
-| `liquid-glass--panel` | 完整折射，看边缘弯折 |
-| `liquid-glass--all-tiers` | 四档并排 |
-| `liquid-glass--chip` / `menu` / `modal` | 各档单独看 |
+| `backdrop-filter: url(#lg-2)` 写入 | ✅ 成功，`getComputedStyle` 能读到 |
+| `feImage` 的 `href` | ✅ `data:image/png;base64,...` 正常 |
+| `feDisplacementMap` 的 `scale` | ✅ 148.5 |
+| **实际渲染** | ❌ **没有任何弯折，和纯 blur 一样** |
 
-> pnpm 11 用 `allowBuilds`（旧版是 `onlyBuiltDependencies`）放行 `esbuild`/`@swc/core`/`msw` 的构建脚本，
-> 配置在 `pnpm-workspace.yaml`。不加这一项，`ladle` 启动时的依赖校验会失败。
+四个参数变体（原始 / 贴图用超采样尺寸 / 默认 preserveAspectRatio / 手写 2×2 图）**全部无效**。
+
+对照组的 2×2 手写图在独立 `<filter>` 里是**能出效果的**（见 `preview/refraction-vs-blur.png` 的 B 面板），说明 Chromium 支持 `backdrop-filter: url(#f)`，问题出在 ui-kit 生成的位移贴图内容或尺寸上。
+
+**结论**：这条路的调试成本远高于收益。纯 CSS 方案 242 行、零依赖、效果确定，用它。
+
+---
+
+## 9. 仓库结构
+
+```
+desktop-stack/
+├── styles/
+│   └── liquid-glass.css      ← 核心：可直接抄的样式（242 行）
+├── examples/
+│   └── glass-demo.html       ← 4 个预设的参考页，浏览器直接打开
+├── preview/
+│   ├── glass-demo.png        ← 实测截图
+│   └── refraction-vs-blur.png← SVG 方案 vs 纯 blur 对照
+├── scripts/
+│   └── run-electron.ps1      ← 干净环境块启动 Electron + 截图
+├── src/                      ← 可选的 React 封装（旧 ui-kit 保留）
+├── dist/                     ← src 的编译产物
+└── 液态玻璃技术栈.md          ← 本文档
+```
+
+---
+
+## 10. 复跑验证
+
+```powershell
+# 浏览器：直接打开 examples/glass-demo.html
+
+# Electron（如果需要截图验证）
+.\scripts\run-electron.ps1 -Page glass-demo.html -Out shot.png
+```
+
+期望 `result.json`：
+
+```json
+{
+  "dom": [
+    { "cls": "glass glass--icon", "size": [102, 102], "radius": "9999px", "backdrop": "blur(2px)" },
+    { "cls": "glass glass--pill", "size": [322, 102], "radius": "9999px", "backdrop": "blur(2px)" },
+    { "cls": "glass glass--chip", "size": [98, 38],   "radius": "9999px", "backdrop": "blur(2px)" },
+    { "cls": "glass glass--card", "size": [322, 182], "radius": "28px",   "backdrop": "blur(2px)" }
+  ],
+  "shot": 78659
+}
+```
+
+---
+
+## 11. 未验证
+
+- **Safari / Firefox 观感**：`backdrop-filter` 都支持，但 `contrast()` 合成结果可能不同
+- **200% 高 DPI 下的 1px 高光**：可能变成 2 物理像素，观感会变厚
+- **同屏 20+ 玻璃元素的帧率**：没测
+- **浅色玻璃 + 深色背景**：只验证了深色玻璃 + 浅色背景
 
 ---
 
@@ -171,6 +338,5 @@ pnpm ladle
 
 MIT。
 
-折射的位移场公式转写自 [dashersw/liquid-glass-js](https://github.com/dashersw/liquid-glass-js)（MIT，© 2025 Armagan Amcalar）。
-
-弹簧与拖拽逻辑移植自 [UI Moments](https://github.com/guanmo-ai/ui-moments)（MIT，© 观默 Guanmo）。
+液态玻璃样式改写自 [gitee.com/greyd097/yzrt](https://gitee.com/greyd097/yzrt) 的「纯 CSS 液态玻璃」。
+React 封装部分的上游链条见 `THIRD-PARTY-NOTICES.md`。
