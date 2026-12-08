@@ -48,6 +48,12 @@
   --glass-brightness: 0.9;                     /* 整体压暗，让高光更突出 */
   --glass-contrast: 3;                         /* 父层全局对比，放大折射边缘 */
 
+  /* —— 文字颜色 ——
+     .glass 上的 brightness() 会同时压暗里面的文字，所以文字色必须走变量：
+     写死一个中性灰，换到暗色主题就几乎看不见。 */
+  --glass-text: #3e3e3e;                       /* 主要文字 */
+  --glass-text-muted: #6b6b6b;                 /* 次要文字 */
+
   /* —— 页面背景（示例用，可以删） —— */
   --glass-bg: #f3f3f3;
   --glass-grid: #e1e1e1;
@@ -86,8 +92,8 @@
   align-items: center;
   border-radius: var(--r);
 
-  /* 极细的双色描边：比纯白边更"薄" */
-  border: 1px double rgba(51, 51, 51, 0.08);
+  /* 极细描边：比纯白边更"薄" */
+  border: 1px solid rgba(51, 51, 51, 0.08);
   background: var(--glass-tint);
 
   /* 关键 1：模糊背景。不是 url(#svg)，就是普通 blur */
@@ -109,6 +115,11 @@
   transition-property: transform, box-shadow, filter;
   transition-duration: 180ms;
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 玻璃内的文字默认用变量取色；自己的元素上有 color 时以自己为准 */
+.glass {
+  color: var(--glass-text);
 }
 
 /* 按下反馈：轻微下沉，不要超过 3% */
@@ -156,8 +167,6 @@
   position: absolute;
   inset: 0;
   z-index: 501;
-  width: var(--w);
-  height: var(--h);
   border-radius: var(--r);
   filter: blur(3px);
   background: linear-gradient(
@@ -208,6 +217,8 @@
     --glass-rim-soft: rgba(255, 255, 255, 0.45);
     --glass-inner-shadow: rgba(0, 0, 0, 0.9);
     --glass-outer-shadow: rgba(0, 0, 0, 0.45);
+    --glass-text: #f5f5f5;
+    --glass-text-muted: #c8c8c8;
   }
 }
 
@@ -220,6 +231,8 @@
   --glass-rim-soft: rgba(255, 255, 255, 0.45);
   --glass-inner-shadow: rgba(0, 0, 0, 0.9);
   --glass-outer-shadow: rgba(0, 0, 0, 0.45);
+  --glass-text: #f5f5f5;
+  --glass-text-muted: #c8c8c8;
 }
 
 /* ============================================================

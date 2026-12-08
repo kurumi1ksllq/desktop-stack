@@ -1,0 +1,59 @@
+{
+  "issue": 1,
+  "pr": 2,
+  "title": "review 修复：暗色文字对比度、README 包名/行数/不存在的类、verify 与 run-electron 脚本",
+  "tier": "standard",
+  "tierReason": "改动横跨 styles / examples / scripts / 文档 / package.json 五处，且有一条是真实渲染缺陷（需要截图验证），不属于改一行能收口的 trivial。",
+  "branch": "issue-1-review-fixes",
+  "createdAt": "2026-12-08T18:06:00+08:00",
+  "urls": {
+    "issue": "https://github.com/kurumi1ksllq/desktop-stack/issues/1",
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/2"
+  },
+  "stages": [
+    { "id": "intent", "status": "done", "note": "用户确认：按 P0→P3 全修，分支 + PR 后等合并口令。" },
+    { "id": "issue", "status": "done", "note": "issues/1 已建，列出 P0/P1/P2/P3 全部条目与验收标准。" },
+    { "id": "branch", "status": "done", "note": "issue-1-review-fixes，从 main 切出。" },
+    { "id": "tdd", "status": "done", "note": "先加两条契约检查确认红灯（3 条失败），再改实现转绿；import.meta.dirname 生效后外部目录也绿。" },
+    { "id": "pr", "status": "done", "note": "pull/2 已开，含改动表、证据、双轴 review、破坏性改动说明。" },
+    { "id": "ci", "status": "done", "note": "自动补 .github/workflows/verify.yml（permissions: contents: read）；run 48037318870 verify=pass 6s。" },
+    { "id": "review", "status": "done", "note": "效果轴：浅色/暗色 Electron 截图各一张 + getComputedStyle 实测；文档轴：类名/包名/行数脚本核对。" },
+    { "id": "merge", "status": "pending", "note": "等用户「合并」口令，卡片点选亦可。建议合并。" }
+  ],
+  "scope": [
+    "styles/liquid-glass.css: 新增 --glass-text / --glass-text-muted，暗色下自动变浅；.glass 默认 color 绑定变量；border double→solid；::after 去冗余尺寸",
+    "examples/glass-demo.html: 文字颜色改走变量，图标改 currentColor",
+    "README.md: 包名、行数声明（实时量取）、glass--panel / glass--nav、§10 重写 run-electron 前提、参数表补文字色",
+    "scripts/verify.mjs: import.meta.dirname 定位仓库根、删未用 import、新增文字色契约检查",
+    "scripts/run-electron.ps1: 重写为自包含探针（自带 main.js、-ElectronDir/-ElectronExe、probe.json + shot.png）",
+    "package.json: files 收窄，1.0.0→1.0.1",
+    "THIRD-PARTY-NOTICES.md: 两条'历史参考'改为'已移除、当前代码不含'",
+    "新增 .gitattributes、.github/workflows/verify.yml；.gitignore 加 .probe/"
+  ],
+  "changes": [
+    {
+      "at": "tdd",
+      "what": "verify.mjs 新增两条检查：样式必须定义 --glass-text / --glass-text-muted；示例页不得出现写死的中性灰文字色",
+      "reason": "P0-1 是真实渲染缺陷，而原 verify 只查形状拦不住。把它变成可执行契约，以后改坏会直接红。"
+    },
+    {
+      "at": "review",
+      "what": "README 行数声明不写死具体数字，改为量取后的实际值（275）",
+      "reason": "CSS 本次增加了 13 行（变量 + color 规则），说明写死行数本身就是漂移源；本轮先同步，后续如需彻底避免可改为'约 N 行'。"
+    }
+  ],
+  "verification": {
+    "verifyRepoRoot": "PASS（exit 0）",
+    "verifyExternalCwd": "PASS（exit 0，证明 import.meta.dirname 生效）",
+    "electronLight": "PASS（--glass-text #3e3e3e，卡片标题 rgb(62,62,62)）",
+    "electronDark": "PASS（--glass-text #f5f5f5，title/label rgb(245,245,245)，sub/hint muted rgb(200,200,200)）",
+    "runElectronScript": "PASS（未手动清环境变量，端到端产出 probe.json + shot.png 71785B，exit 0）",
+    "ci": "PASS（run 48037318870，6s）",
+    "notVerified": [
+      "Safari / Firefox 观感",
+      "200% 高 DPI 下的 1px 高光",
+      "同屏 20+ 玻璃元素帧率",
+      "深色背景 + 浅色玻璃"
+    ]
+  }
+}
