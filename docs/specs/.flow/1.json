@@ -6,14 +6,44 @@
   "branch": "issue-1-review-fixes",
   "createdAt": "2026-12-08T18:06:00+08:00",
   "stages": [
-    { "id": "intent", "status": "done", "note": "用户确认：按 P0→P3 全修，分支 + PR 后等合并口令。" },
-    { "id": "issue", "status": "done", "note": "https://github.com/kurumi1ksllq/desktop-stack/issues/1" },
-    { "id": "branch", "status": "done", "note": "issue-1-review-fixes" },
-    { "id": "tdd", "status": "in_progress", "note": "仓库没有单测框架；可执行的行为契约 = scripts/verify.mjs。先加检查项（应失败），再修实现（应通过）。" },
-    { "id": "pr", "status": "pending" },
-    { "id": "ci", "status": "pending", "note": "仓库无 CI，按 dev-flow 自动补一个只跑 verify 的最小 workflow。" },
-    { "id": "review", "status": "pending", "note": "双轴：效果轴（真实 Electron 截图对比度）+ 文档轴（README 与文件逐条对齐）。" },
-    { "id": "merge", "status": "pending" }
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户确认：按 P0→P3 全修，分支 + PR 后等合并口令。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "https://github.com/kurumi1ksllq/desktop-stack/issues/1"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-1-review-fixes"
+    },
+    {
+      "id": "tdd",
+      "status": "done",
+      "note": "先加两条契约检查确认红灯（3 条失败），再改实现转绿；import.meta.dirname 生效后外部目录也绿。"
+    },
+    {
+      "id": "pr",
+      "status": "done"
+    },
+    {
+      "id": "ci",
+      "status": "done",
+      "note": "自动补了 .github/workflows/verify.yml；run 48037318870 verify=pass 6s"
+    },
+    {
+      "id": "review",
+      "status": "done",
+      "note": "效果轴：浅色/暗色 Electron 截图各一张，文字颜色 getComputedStyle 实测；文档轴：类名/包名/行数脚本核对。"
+    },
+    {
+      "id": "merge",
+      "status": "pending"
+    }
   ],
   "scope": [
     "styles/liquid-glass.css: 新增 --glass-text / --glass-text-muted，暗色下自动变浅；修 P3-10 的 double 边框与 ::after 冗余尺寸",
