@@ -54,6 +54,11 @@
   --glass-text: #3e3e3e;                       /* 主要文字 */
   --glass-text-muted: #6b6b6b;                 /* 次要文字 */
 
+  /* —— 焦点环 ——
+     同样必须走变量：写死 #3e3e3e 的话，暗色背景上只有 1.75:1，
+     远低于 WCAG 2.2 对 focus indicator 要求的 3:1。 */
+  --glass-focus-ring: #3e3e3e;
+
   /* —— 页面背景（示例用，可以删） —— */
   --glass-bg: #f3f3f3;
   --glass-grid: #e1e1e1;
@@ -117,9 +122,21 @@
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* 玻璃内的文字默认用变量取色；自己的元素上有 color 时以自己为准 */
+/* 玻璃内的文字默认用变量取色；自己的元素上有 color 时以自己为准。
+   同时把溢出挡在边界内 —— .glass--chip 只有 96×36，
+   放"已归档"这种三个中文就会跑出玻璃外面。 */
 .glass {
   color: var(--glass-text);
+  overflow: hidden;
+}
+
+/* 文字塞不下时：不换行、尾部省略，至少不会画出边界 */
+.glass > span,
+.glass > div {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 按下反馈：轻微下沉，不要超过 3% */
@@ -131,7 +148,7 @@
 /* 焦点环：键盘可达性不能省 */
 .glass:focus-visible,
 .glass:has(> :focus-visible) {
-  outline: 2px solid #3e3e3e;
+  outline: 2px solid var(--glass-focus-ring);
   outline-offset: 3px;
 }
 
@@ -219,6 +236,7 @@
     --glass-outer-shadow: rgba(0, 0, 0, 0.45);
     --glass-text: #f5f5f5;
     --glass-text-muted: #c8c8c8;
+    --glass-focus-ring: #f5f5f5;
   }
 }
 
@@ -233,6 +251,7 @@
   --glass-outer-shadow: rgba(0, 0, 0, 0.45);
   --glass-text: #f5f5f5;
   --glass-text-muted: #c8c8c8;
+  --glass-focus-ring: #f5f5f5;
 }
 
 /* ============================================================
@@ -243,6 +262,8 @@
   .glass:active { transform: none; }
 }
 
+/* 高对比模式：box-shadow 是整体覆盖，所以玻璃的"厚度感"会被换掉。
+   这是有意的取舍 —— 此时可辨识的硬边比折射观感更重要。 */
 @media (prefers-contrast: more) {
   .glass {
     border-color: rgba(0, 0, 0, 0.4);

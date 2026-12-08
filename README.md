@@ -35,7 +35,7 @@ cd desktop-stack
 <link rel="stylesheet" href="node_modules/@kurumi1ksllq/desktop-stack/styles/liquid-glass.css">
 ```
 
-或者直接拷贝 `styles/liquid-glass.css` 这一个文件（**275 行，零依赖**）。
+或者直接拷贝 `styles/liquid-glass.css` 这一个文件（**296 行，零依赖**）。
 
 ---
 
@@ -159,6 +159,7 @@ box-shadow:
 | `--glass-contrast` | 3 | 同 | 父层对比度（越小越磨砂，越大越"液态"） |
 | `--glass-text` | `#3e3e3e` | `#f5f5f5` | 玻璃内主要文字 |
 | `--glass-text-muted` | `#6b6b6b` | `#c8c8c8` | 玻璃内次要文字 |
+| `--glass-focus-ring` | `#3e3e3e` | `#f5f5f5` | 键盘焦点环 |
 
 > **文字色必须走这两个变量。** `.glass` 上的 `filter: brightness()` 会连文字一起压暗，写死一个中性灰，切到暗色主题就会变成"字和底一样黑"。
 
@@ -220,11 +221,12 @@ box-shadow:
 | 项 | 做法 |
 |---|---|
 | 键盘可达 | 加 `tabindex="0"` + `role="button"`，或直接用 `<button class="glass">` |
-| 焦点环 | `.glass:focus-visible { outline: 2px solid #3e3e3e; outline-offset: 3px }` |
+| 焦点环 | `outline: 2px solid var(--glass-focus-ring)` —— 亮色 `#3e3e3e` / 暗色 `#f5f5f5`。**别写死颜色**：`#3e3e3e` 在暗色背景上只有 1.75:1，远低于 WCAG 2.2 要求的 3:1 |
 | 减少动效 | `@media (prefers-reduced-motion: reduce)` 已内置 |
-| 高对比模式 | `@media (prefers-contrast: more)` 已内置 |
+| 高对比模式 | `@media (prefers-contrast: more)` 已内置；会换成硬边描边、**丢掉玻璃厚度**（有意取舍） |
 | 文字对比度 | 亮色用 `#3e3e3e`，暗色用 `#f5f5f5`；不要用半透明灰 |
 | 触控区域 | 最小 44×44px；`chip` 预设 96×36 只适合装饰 |
+| 文字溢出 | `.glass` 已设 `overflow: hidden`，直接子元素单行省略号。`chip` 里放「已归档」这种三字中文刚好装下 |
 | 图标语义 | 装饰 SVG 加 `aria-hidden="true"`，功能按钮加 `aria-label` |
 
 ---
@@ -280,7 +282,7 @@ await win.webContents.capturePage({ x: 0, y: 0, width: W, height: H });  // ✅ 
 
 对照组的 2×2 手写图在独立 `<filter>` 里是**能出效果的**（见 `preview/refraction-vs-blur.png` 的 B 面板），说明 Chromium 支持 `backdrop-filter: url(#f)`，问题出在 ui-kit 生成的位移贴图内容或尺寸上。
 
-**结论**：这条路的调试成本远高于收益。纯 CSS 方案 275 行、零依赖、效果确定，用它。
+**结论**：这条路的调试成本远高于收益。纯 CSS 方案 296 行、零依赖、效果确定，用它。
 
 ---
 
@@ -289,7 +291,7 @@ await win.webContents.capturePage({ x: 0, y: 0, width: W, height: H });  // ✅ 
 ```
 desktop-stack/
 ├── styles/
-│   └── liquid-glass.css      ← 核心：可直接抄的样式（275 行）
+│   └── liquid-glass.css      ← 核心：可直接抄的样式（296 行）
 ├── examples/
 │   └── glass-demo.html       ← 4 个预设的参考页，浏览器直接打开
 ├── preview/

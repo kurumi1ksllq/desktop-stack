@@ -53,12 +53,15 @@ if (existsSync(cssPath)) {
   if (!/inset\s+2px\s+-2px/.test(code)) {
     failures.push('styles/liquid-glass.css: 缺少对角硬高光 inset 阴影');
   }
+  if (/outline\s*:\s*[^;]*#[0-9a-f]{3,8}/i.test(code)) {
+    failures.push('styles/liquid-glass.css: outline 颜色写死，应改用 var(--glass-focus-ring)');
+  }
   if (/[A-Z]:\\|default-workspace|deepseek-harness/.test(css)) {
     failures.push('styles/liquid-glass.css: 泄漏本机绝对路径');
   }
 
-  // 文字色必须定义成变量，否则暗色主题无法覆盖
-  for (const v of ['--glass-text', '--glass-text-muted']) {
+  // 文字色与焦点环必须定义成变量，否则暗色主题无法覆盖
+  for (const v of ['--glass-text', '--glass-text-muted', '--glass-focus-ring']) {
     if (!new RegExp(`${v}\\s*:`).test(code)) {
       failures.push(`styles/liquid-glass.css: 缺少 ${v}（文字色必须走变量，暗色下才看得清）`);
     }

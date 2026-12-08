@@ -1,0 +1,59 @@
+{
+  "tier": "standard",
+  "verification": {
+    "focusRingDark": "PASS（getComputedStyle outlineColor = rgb(245,245,245)，实算对比度 17.16:1）",
+    "verifyRepo": "PASS",
+    "verifyInstalledPkg": "PASS（模拟无 preview 的 npm 包）",
+    "chipOverflow": "PASS（chip span scrollWidth 48 = clientWidth 48，不溢出；截图确认「已归档」收在边界内）",
+    "focusRingLight": "PASS（#3e3e3e vs #f3f3f3 = 9.64:1）",
+    "notVerified": [
+      "Safari / Firefox",
+      "200% DPI",
+      "20+ 元素帧率"
+    ]
+  },
+  "stages": [
+    {
+      "status": "done",
+      "id": "intent",
+      "note": "用户要求两边都继续修；本轮自动审计 desktop-stack 时发现，属同一类'写死浅色主题颜色'问题。"
+    },
+    {
+      "status": "done",
+      "id": "issue",
+      "note": "https://github.com/kurumi1ksllq/desktop-stack/issues/5"
+    },
+    {
+      "status": "done",
+      "id": "branch",
+      "note": "issue-5-focus-and-overflow"
+    },
+    {
+      "status": "done",
+      "id": "tdd",
+      "note": "先给 verify.mjs 加两条契约（--glass-focus-ring 必须存在、outline 不得写死颜色），确认红灯 2 条，再改实现转绿。"
+    },
+    {
+      "status": "pending",
+      "id": "pr"
+    },
+    {
+      "status": "pending",
+      "id": "ci"
+    },
+    {
+      "status": "pending",
+      "id": "review"
+    },
+    {
+      "status": "pending",
+      "id": "merge",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "branch": "issue-5-focus-and-overflow",
+  "issue": 5,
+  "createdAt": "2026-12-09T07:10:00+08:00",
+  "tierReason": "改 styles + README + verify 三处，且有一条是 WCAG 实测缺陷，需要真渲染验证。",
+  "title": "暗色下焦点环对比度 1.75:1；高对比模式丢厚度；样式未处理文字溢出"
+}
