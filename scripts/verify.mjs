@@ -21,10 +21,12 @@ const failures = [];
 const REQUIRED = [
   'styles/liquid-glass.css',
   'examples/glass-demo.html',
-  'preview/glass-demo.png',
   'README.md',
   'LICENSE',
 ];
+
+// 只有在源码仓库里才有的东西：npm 包里不带预览图（见 package.json 的 files）
+const REPO_ONLY = ['preview/glass-demo.png'];
 
 for (const rel of REQUIRED) {
   if (!existsSync(join(root, rel))) failures.push(`${rel}: 缺失`);
@@ -80,11 +82,14 @@ if (existsSync(htmlPath)) {
   }
 }
 
-// 3. 预览图非空
+// 3. 预览图非空（仅源码仓库；npm 包里不带 preview/，跳过）
 const pngPath = join(root, 'preview/glass-demo.png');
 if (existsSync(pngPath)) {
   const size = readFileSync(pngPath).length;
   if (size < 10000) failures.push(`preview/glass-demo.png: 太小（${size} 字节），可能是空图`);
+} else if (existsSync(join(root, '.git'))) {
+  // 在源码仓库里却少了预览图 —— 这是真问题
+  for (const rel of REPO_ONLY) failures.push(`${rel}: 源码仓库里缺失`);
 }
 
 if (failures.length) {
@@ -93,4 +98,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log(`[verify] OK — ${REQUIRED.length} 个必需文件齐全，样式与示例通过检查`);
+console.log(`[verify] OK — ${REQUIRED.length + 1} 个必需文件齐全，样式与示例通过检查`);
