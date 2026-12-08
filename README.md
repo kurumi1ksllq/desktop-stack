@@ -32,10 +32,10 @@ cd desktop-stack
 放进你的 Electron / Vite / 任意前端项目：
 
 ```html
-<link rel="stylesheet" href="node_modules/@kurumi1ksllq/ui-kit/styles/liquid-glass.css">
+<link rel="stylesheet" href="node_modules/@kurumi1ksllq/desktop-stack/styles/liquid-glass.css">
 ```
 
-或者直接拷贝 `styles/liquid-glass.css` 这一个文件（**242 行，零依赖**）。
+或者直接拷贝 `styles/liquid-glass.css` 这一个文件（**275 行，零依赖**）。
 
 ---
 
@@ -157,8 +157,12 @@ box-shadow:
 | `--glass-blur` | 2px | 同 | 背景模糊（2px 最能看出折射） |
 | `--glass-brightness` | 0.9 | 同 | 整体压暗 |
 | `--glass-contrast` | 3 | 同 | 父层对比度（越小越磨砂，越大越"液态"） |
+| `--glass-text` | `#3e3e3e` | `#f5f5f5` | 玻璃内主要文字 |
+| `--glass-text-muted` | `#6b6b6b` | `#c8c8c8` | 玻璃内次要文字 |
 
-自定义尺寸：
+> **文字色必须走这两个变量。** `.glass` 上的 `filter: brightness()` 会连文字一起压暗，写死一个中性灰，切到暗色主题就会变成"字和底一样黑"。
+
+自定义尺寸（`glass--nav` 只是**示例里的类名**，样式只提供 `icon` / `pill` / `card` / `chip` 四个预设；自定义时**必须同时写上 `.glass`**）：
 
 ```css
 .glass--nav {
@@ -276,7 +280,7 @@ await win.webContents.capturePage({ x: 0, y: 0, width: W, height: H });  // ✅ 
 
 对照组的 2×2 手写图在独立 `<filter>` 里是**能出效果的**（见 `preview/refraction-vs-blur.png` 的 B 面板），说明 Chromium 支持 `backdrop-filter: url(#f)`，问题出在 ui-kit 生成的位移贴图内容或尺寸上。
 
-**结论**：这条路的调试成本远高于收益。纯 CSS 方案 242 行、零依赖、效果确定，用它。
+**结论**：这条路的调试成本远高于收益。纯 CSS 方案 275 行、零依赖、效果确定，用它。
 
 ---
 
@@ -285,15 +289,17 @@ await win.webContents.capturePage({ x: 0, y: 0, width: W, height: H });  // ✅ 
 ```
 desktop-stack/
 ├── styles/
-│   └── liquid-glass.css      ← 核心：可直接抄的样式（242 行）
+│   └── liquid-glass.css      ← 核心：可直接抄的样式（275 行）
 ├── examples/
 │   └── glass-demo.html       ← 4 个预设的参考页，浏览器直接打开
 ├── preview/
 │   ├── glass-demo.png        ← 实测截图
 │   └── refraction-vs-blur.png← SVG 方案 vs 纯 blur 对照
 ├── scripts/
-│   ├── verify.mjs            ← 零依赖自检：必需文件 / 样式写法 / 无 JS 依赖
-│   └── run-electron.ps1      ← 干净环境块启动 Electron + 截图
+│   ├── verify.mjs            ← 零依赖自检：必需文件 / 样式写法 / 文字色走变量
+│   └── run-electron.ps1      ← 可选：在 Electron 里截图复核（要你自己的 electron 运行时）
+├── .github/workflows/
+│   └── verify.yml            ← CI：每次 push / PR 跑一遍 verify.mjs
 ├── package.json              ← 只导出 styles/liquid-glass.css
 ├── LICENSE
 ├── THIRD-PARTY-NOTICES.md
@@ -309,29 +315,44 @@ desktop-stack/
 ## 10. 复跑验证
 
 ```powershell
-# 1. 仓库自检（零依赖，确认样式与示例都在且没被改坏）
+# 1. 仓库自检（零依赖，在任何目录都能跑）
 node scripts/verify.mjs
 # 期望：[verify] OK — 5 个必需文件齐全，样式与示例通过检查
-
-# 2. 浏览器：直接打开 examples/glass-demo.html
-
-# 3. Electron（需要截图验证时；目录下要先有 electron 运行时）
-.\scripts\run-electron.ps1 -Page glass-demo.html -Out shot.png
 ```
 
-期望 `result.json`：
+`verify.mjs` 查的是**形状**：必需文件在不在、有没有用被否掉的写法、文字色有没有走变量。
+它**不能**替你判断观感 —— 观感只能看图。
+
+```powershell
+# 2. 浏览器：直接打开 examples/glass-demo.html（最快）
+
+# 3. Electron 里截图（可选，仓库不带 electron 运行时）
+.\scripts\run-electron.ps1 -ElectronDir 'C:\path\to\node_modules\electron\dist'
+#   或者：.\scripts\run-electron.ps1 -ElectronExe 'C:\path\to\electron.exe'
+```
+
+第 3 步会在仓库内 `.probe/`（已 gitignore）生成一个最小 Electron 应用、截图、并把**实际生效**的
+DOM 尺寸与文字颜色写进 `.probe/probe.json`。实测输出（Electron 45.3.2 / Windows x64 / 暗色主题）：
 
 ```json
 {
+  "dark": true,
   "dom": [
     { "cls": "glass glass--icon", "size": [102, 102], "radius": "9999px", "backdrop": "blur(2px)" },
     { "cls": "glass glass--pill", "size": [322, 102], "radius": "9999px", "backdrop": "blur(2px)" },
     { "cls": "glass glass--chip", "size": [98, 38],   "radius": "9999px", "backdrop": "blur(2px)" },
     { "cls": "glass glass--card", "size": [322, 182], "radius": "28px",   "backdrop": "blur(2px)" }
   ],
-  "shot": 78659
+  "text": [
+    { "sel": "label", "color": "rgb(245, 245, 245)" },
+    { "sel": "title", "color": "rgb(245, 245, 245)" }
+  ]
 }
 ```
+
+尺寸都比 CSS 里写的多 2px，因为 `.glass` 有 1px 边框（`box-sizing` 没改成 border-box）。
+
+**这个脚本只是可选的复核工具，不是使用前提。** 用这套样式本身不需要 Electron、不需要 Node。
 
 ---
 
@@ -360,10 +381,12 @@ MIT。
 
 | 旧的东西 | 现在怎么办 |
 |---|---|
-| `import { LiquidGlass } from '@kurumi1ksllq/ui-kit'` | 改用 `<div class="glass glass--panel">` + 引入 `styles/liquid-glass.css` |
+| `import { LiquidGlass } from '@kurumi1ksllq/ui-kit'` | 改成 `<div class="glass glass--card">`（`glass--card` 是预设之一，也可以不用预设、只保留 `.glass`）+ 引入 `styles/liquid-glass.css` |
 | `import { attachLiquidGlass } from '@kurumi1ksllq/ui-kit/core'` | 直接删掉，不需要 JS |
 | `@kurumi1ksllq/ui-kit/styles/glass.css` | 换成 `styles/liquid-glass.css` |
 | `springValue` / `rubberBand` / `bindDrag` | 已删除；需要弹簧动画请用 `motion` 库或自己写 |
 | `GLASS_PRESET` / `feDisplacementMap` | 已删除，实测无效（见 §8） |
 
 如果你在用旧的 React 包，锁在 `ui-kit` 旧提交上即可，别升级。新版不提供 React 封装。
+
+> `ui-kit` 这个包名只保留给历史版本；新包名是 `@kurumi1ksllq/desktop-stack`（v1.0.0 起）。

@@ -6,3 +6,7 @@ dist/
 .ladle/
 .npmrc
 *.tmp
+
+# 截图探针的输出（scripts/run-electron.ps1）
+.probe/
+
