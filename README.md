@@ -5,10 +5,13 @@
 > 所有结论都在 **Electron 45.3.3 / Chromium / Windows x64** 里真跑过并截图确认。
 > 标注：**已实测** = 本机跑通；**未验证** = 没在本机确认。
 
-![效果](preview/glass-demo.png)
+![效果](https://raw.githubusercontent.com/kurumi1ksllq/desktop-stack/main/preview/glass-demo.png)
 
+> 这里用绝对 URL 而不是相对路径：`package.json` 的 `files` 不含 `preview/`（预览图只留在源码仓库里），
+> 相对路径在发布的包里会指向不存在的文件。仓库内看这张图，点开就是 `preview/glass-demo.png`。
+>
 > 截图条件：Microsoft Edge 158 headless（Chromium 内核）/ Windows x64 / 1064×555 / 暗色主题 / 1× 缩放。
-> 这张图会随样式一起过期，重拍方式见 §10。
+> 这张图会随样式一起过期，重拍方式见 §10；CI 里有渲染门禁盯着它。
 
 ---
 
@@ -232,7 +235,8 @@ box-shadow:
 
 | 项 | 做法 |
 |---|---|
-| 键盘可达 | 加 `tabindex="0"` + `role="button"`，或直接用 `<button class="glass">` |
+| 键盘可达 | 交互元素（按钮/链接）才进 tab 顺序：加 `tabindex="0"` + `role="button"`，或直接用 `<button class="glass">` |
+| 非交互玻璃 | 卡片、面板这类不是控件的，**不要**加 `tabindex` —— 否则键盘用户会 Tab 到一个什么都做不了的焦点上。用 `role="group"` + `aria-labelledby` 给它一个名称即可（示例页的 card 就是这样） |
 | 焦点环 | `outline: 2px solid var(--glass-focus-ring)` —— 亮色 `#3e3e3e` / 暗色 `#f5f5f5`。**别写死颜色**：`#3e3e3e` 在暗色背景上只有 1.75:1，远低于 WCAG 2.2 要求的 3:1 |
 | 减少动效 | `@media (prefers-reduced-motion: reduce)` 已内置 |
 | 高对比模式 | `@media (prefers-contrast: more)` 已内置；换成硬边描边、**丢掉玻璃厚度**（有意取舍）。描边色走 `--glass-contrast-*` 变量 —— 早期写死黑色时，暗色下边界对比度只有 1.07:1，比不开还差 |

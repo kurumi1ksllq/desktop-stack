@@ -41,10 +41,10 @@
   <!-- chip：小标签 -->
   <div class="glass glass--chip"><span class="chip-label">chip</span></div>
 
-  <!-- card：卡片 -->
-  <div class="glass glass--card" tabindex="0">
+  <!-- card：卡片（不是控件，所以不进 tab 顺序，只给它一个可读的名称） -->
+  <div class="glass glass--card" role="group" aria-labelledby="card-title">
     <div style="padding:22px;text-align:left;align-self:flex-start">
-      <div class="title">素材库</div>
+      <div class="title" id="card-title">素材库</div>
       <div class="sub">24 个素材 · 按最近修改排序</div>
       <div class="hint">
         看左右边缘：背景网格被压弯，中心保持清晰。这就是「液态」和「磨砂」的分界。
