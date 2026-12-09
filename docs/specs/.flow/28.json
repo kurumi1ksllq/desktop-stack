@@ -45,8 +45,8 @@
     },
     {
       "id": "merge",
-      "status": "pending",
-      "note": "等用户「合并」口令。"
+      "status": "done",
+      "note": "用户点选「合并两个 PR」；PR #47 squash 合并为 b5b1fe6。"
     }
   ],
   "scope": [
@@ -80,6 +80,7 @@
     "calibration": "次要文字对比度：Windows 12px 5.56:1 / linux 12px 3.95:1 / Windows 20px 与 linux 同量级 —— p95 受字形覆盖率影响，阈值定 3.5:1，坏颜色是 1.37:1。"
   },
   "urls": {
-    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/47"
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/47",
+    "mergeCommit": "https://github.com/kurumi1ksllq/desktop-stack/commit/b5b1fe6c2a76d497616ce6b94027bb01d0f59585"
   }
 }

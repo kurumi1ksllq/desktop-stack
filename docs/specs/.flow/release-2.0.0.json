@@ -1,0 +1,70 @@
+{
+  "issue": "release-2.0.0",
+  "pr": null,
+  "title": "发布 2.0.0：许可证由 MIT 改为 GPL-2.0（破坏性），新规则全部进包",
+  "tier": "standard",
+  "tierReason": "只改版本号与文档，但触发点是许可证变更这一破坏性改动，按 docs/release.md 的规则必须 major。",
+  "branch": "chore-release-2.0.0",
+  "createdAt": "2026-12-10T10:05:00+08:00",
+  "relatesTo": [
+    27,
+    37
+  ],
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户选「合并两个 PR，然后开新 issue 并一键打上 tag」。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "发布动作本身不改行为，不单开 issue；依据 #27 的破坏性变更。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "chore-release-2.0.0，从 main 19c0389 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "done",
+      "note": "release-check / pack-check / verify 三条脚本是判据；bump 后必须全绿。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "用户已授权「一键打上 tag」。"
+    }
+  ],
+  "scope": [
+    "package.json: 1.2.0 -> 2.0.0",
+    "README.md: 去掉「尺寸多 2px」的过期说法；§11 补两条未验证"
+  ],
+  "changes": [
+    {
+      "at": "review",
+      "what": "没有直接推 v2.0.0 到 main，而是走 chore-release-2.0.0 分支 + PR",
+      "reason": "仓库自己的规则写的是「禁止直接改 main」。用户授权的是「一键打上 tag」，不是「绕过分支」。"
+    }
+  ],
+  "verification": {
+    "verify": "PASS（29 条规则）",
+    "verifySelftest": "PASS（32 个注入用例）",
+    "releaseCheckSelftest": "PASS（7 个场景）",
+    "packCheck": "PASS（tarball 16 个文件，scripts 齐全）",
+    "renderLocal": "PASS（Edge 158 / Windows x64）"
+  }
+}
