@@ -9,6 +9,7 @@ permissions:
   contents: read
 
 jobs:
+  # 零依赖的形状检查：文件在不在、有没有被否掉的写法、README 有没有写死行数
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -17,3 +18,19 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/verify.mjs
+
+  # 真实渲染：断言（主题/对比度/阴影/溢出）+ 预览图指纹
+  # 没有这一步，preview/glass-demo.png 会静默过期（issue #20）
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: check render
+        run: node scripts/check-render.mjs
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}

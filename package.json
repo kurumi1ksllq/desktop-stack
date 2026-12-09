@@ -1,6 +1,6 @@
 {
   "name": "@kurumi1ksllq/desktop-stack",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "description": "液态玻璃 + 桌面应用技术栈：可直接抄的纯 CSS 样式、实测踩坑、Electron 环境坑",
   "type": "module",
   "files": [
@@ -16,7 +16,9 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "check:render": "node scripts/check-render.mjs",
+    "shot": "node scripts/shot.mjs"
   },
   "keywords": [
     "liquid-glass",
