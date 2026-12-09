@@ -117,10 +117,13 @@ public static class GlassProbeSpawn {
     bool inherit, uint flags, IntPtr env, string cwd, ref SI si, out PI pi);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
 
-  // envBlock 是手工构造的，只含我们给的变量，绝不含 ELECTRON_RUN_AS_NODE
+  // envBlock 是手工构造的 UTF-16 环境块（CreateProcessW + CREATE_UNICODE_ENVIRONMENT），
+  // 只含我们给的变量，绝不含 ELECTRON_RUN_AS_NODE。
+  // 块内以单个 NUL 分隔，整块以两个 NUL 结尾；StringToHGlobalUni 自己会补 1 个终止 NUL，
+  // 所以这里再补 1 个正好凑够两个。
   public static int Launch(string exe, string args, string cwd, string envBlock) {
     var si = new SI(); si.cb = Marshal.SizeOf(si);
-    IntPtr ep = Marshal.StringToHGlobalUni(envBlock + "\0\0");
+    IntPtr ep = Marshal.StringToHGlobalUni(envBlock + "\0");
     PI pi;
     string cmd = "\"" + exe + "\"" + (args.Length > 0 ? " " + args : "");
     bool ok = CreateProcessW(exe, cmd, IntPtr.Zero, IntPtr.Zero, false,
@@ -166,13 +169,27 @@ while ($waited -lt $WaitMs) {
 }
 
 # ---- 3. 结果 ----
+$ok = $false
 if (Test-Path $resultJson) {
   Write-Output '--- probe.json ---'
   Get-Content $resultJson -Raw
+  $ok = $true
 } else {
   Write-Output '--- 没有 probe.json：窗口可能没起来 ---'
   $err = Join-Path $probe 'probe-error.txt'
   if (Test-Path $err) { Get-Content $err -Raw }
   Write-Output '  先确认环境里没有 ELECTRON_RUN_AS_NODE；再确认 -ElectronExe 指向的是 electron.exe 而不是打包好的应用 exe。'
 }
-if (Test-Path $outPng) { Write-Output "截图：$outPng（$((Get-Item $outPng).Length) 字节）" }
+if (Test-Path $outPng) {
+  Write-Output "截图：$outPng（$((Get-Item $outPng).Length) 字节）"
+} else {
+  Write-Output "没有截图：$outPng"
+  $ok = $false
+}
+
+# 拿不到产物就必须让调用方（含 CI）知道 —— 否则"跑过了"和"跑失败了"看起来一样
+if (-not $ok) {
+  Write-Output 'FAILED'
+  exit 1
+}
+Write-Output 'OK'

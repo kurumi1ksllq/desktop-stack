@@ -258,17 +258,27 @@ box-shadow:
 
 而且 `cmd /c "set VAR= && ..."`、`ProcessStartInfo.Environment.Remove()` 都**删不掉**（会被重新注入）。
 
-**解法**：用原始 Win32 `CreateProcessW` 手工构造环境块：
+**解法**：用原始 Win32 `CreateProcessW` 手工构造一个**干净的 UTF-16 环境块**（`CREATE_UNICODE_ENVIRONMENT`）。
+
+环境块的格式要求：块内每个 `KEY=VALUE` 以**一个** UTF-16 NUL 分隔，整个块以**两个** UTF-16 NUL 结尾。
 
 ```powershell
+# 块内分隔符：一个 NUL
 $envBlock = @(
   "SystemRoot=$env:SystemRoot",
   "windir=$env:windir",
   "PATH=$env:PATH",
   "TEMP=$env:TEMP",
   "TMP=$env:TMP"
-) -join "`0"   # 双 NUL 结尾，ASCII 环境块格式
+) -join "`0"
+
+# 结尾：StringToHGlobalUni 自己会补 1 个终止 NUL，所以再补 1 个就够两个
+$ptr = [Runtime.InteropServices.Marshal]::StringToHGlobalUni($envBlock + "`0")
 ```
+
+> 注意这里**不是** ASCII 环境块。走 `CreateProcessW` + `CREATE_UNICODE_ENVIRONMENT`（`0x400`）
+> 时，块是 UTF-16 的：每个字符 2 字节，所以"两个 NUL"是 4 字节，而不是 2 字节。
+> 写成 ASCII 块 + 宽字符 API 会得到一堆错位的乱码变量名。
 
 完整实现见 `scripts/run-electron.ps1`。
 
