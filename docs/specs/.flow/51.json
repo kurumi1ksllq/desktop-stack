@@ -1,20 +1,20 @@
 {
   "issue": 51,
-  "pr": null,
+  "pr": 52,
   "title": "README 缺「作为完整技术栈使用」一节；run-electron.ps1 在 PowerShell 5.1 下语法解析失败",
   "tier": "standard",
   "tierReason": "改 README、新增一个检查脚本、修 .ps1 编码，并接进 CI；且根因是编码层面的隐蔽缺陷，需要实测取证。",
   "branch": "issue-51-stack-docs-and-ps7",
   "createdAt": "2026-12-10T05:20:00+08:00",
-  "urls": { "issue": "https://github.com/kurumi1ksllq/desktop-stack/issues/51" },
+  "urls": { "issue": "https://github.com/kurumi1ksllq/desktop-stack/issues/51", "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/52" },
   "stages": [
     { "id": "intent", "status": "done", "note": "用户要「把 desktop-stack 变成可直接用的技术选型仓库，两处都改」。" },
     { "id": "issue", "status": "done", "note": "issues/51。" },
     { "id": "branch", "status": "done", "note": "issue-51-stack-docs-and-ps7，从 main f9fef7e 切出。" },
     { "id": "tdd", "status": "done", "note": "先写 ps-parse-check.mjs 并确认红（PS5.1 在 L141 失败），再改编码转绿；另有一个反向验证（去掉 BOM 必须红）。" },
-    { "id": "pr", "status": "pending" },
-    { "id": "ci", "status": "pending" },
-    { "id": "review", "status": "pending" },
+    { "id": "pr", "status": "done", "note": "pull/52" },
+    { "id": "ci", "status": "done", "note": "verify(22)/(24)=pass、render=pass（run 48407718158）；ps-parse-check 在 CI 上 SKIP 5.1（Linux 无 powershell.exe）" },
+    { "id": "review", "status": "done", "note": "效果轴：4 个门禁全绿 + BOM 反向验证；文档轴：README §0.5 与定稿 §2.2 口径一致" },
     { "id": "merge", "status": "pending", "note": "等用户口令。" }
   ],
   "scope": [
