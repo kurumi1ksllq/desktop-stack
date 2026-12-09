@@ -6,7 +6,7 @@
   "files": [
     "styles",
     "examples",
-    "scripts/verify.mjs",
+    "scripts",
     "README.md",
     "LICENSE",
     "THIRD-PARTY-NOTICES.md"
@@ -18,8 +18,17 @@
   "scripts": {
     "verify": "node scripts/verify.mjs",
     "selftest": "node scripts/verify.selftest.mjs",
+    "selftest:release": "node scripts/release-check.selftest.mjs",
+    "release-check": "node scripts/release-check.mjs",
+    "pack:check": "node scripts/pack-check.mjs",
     "check:render": "node scripts/check-render.mjs",
     "shot": "node scripts/shot.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "keywords": [
     "liquid-glass",
@@ -29,7 +38,7 @@
     "design-system",
     "desktop"
   ],
-  "license": "MIT",
+  "license": "GPL-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kurumi1ksllq/desktop-stack.git"

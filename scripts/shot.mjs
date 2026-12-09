@@ -10,6 +10,7 @@
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { withRenderedScenes, PROBE_SOURCE } from './lib/render.mjs';
 
 const argv = process.argv.slice(2);
@@ -22,7 +23,7 @@ const root = join(import.meta.dirname, '..');
 const theme = arg('theme', 'dark');
 const out = resolve(root, arg('out', 'preview/glass-demo.png'));
 const browserPath = arg('browser', undefined);
-const pageUrl = 'file:///' + join(root, 'examples', 'glass-demo.html').replace(/\\/g, '/');
+const pageUrl = pathToFileURL(join(root, 'examples', 'glass-demo.html')).href;
 
 mkdirSync(dirname(out), { recursive: true });
 

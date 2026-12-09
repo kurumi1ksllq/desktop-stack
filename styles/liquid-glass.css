@@ -2,15 +2,17 @@
  * liquid-glass.css —— 纯 CSS 液态玻璃
  * ----------------------------------------------------------------------------
  * 来源：https://gitee.com/greyd097/yzrt 「纯 CSS 液态玻璃」的通用化重写
- * 许可：MIT
+ * 许可：GPL-2.0 —— 与上游一致。上游是 GPL-2.0（不是 MIT），
+ *       本文件因此不能按 MIT 分发；见 THIRD-PARTY-NOTICES.md 与 issue #27。
+ * 版权：Copyright (c) greyd097（上游）/ Copyright (c) 2026 kurumi1ksllq（改写）
  *
  * 特性：
  *   - 零依赖、零 JS、零 SVG filter
  *   - 只用 backdrop-filter: blur() + 多层 inset 阴影 + 对角高光
- *   - 明暗两套主题，只靠覆盖 CSS 变量切换
+ *   - 明暗两套主题，只靠覆盖 CSS 变量切换（.dark / .light 可强制指定）
  *   - 4 个尺寸预设（icon / pill / card / chip），改 3 个变量就能自定义
  *
- * 已验证：Electron 45.3.3 / Chromium 渲染进程 / Windows x64（截图确认）
+ * 已验证：Electron 45.3.2 / Chromium 渲染进程 / Windows x64（截图确认）
  *
  * 最小用法：
  *   <link rel="stylesheet" href="liquid-glass.css">
@@ -24,12 +26,20 @@
  *   .glass-page    页面背景（必须有内容可折）
  *     └ .glass-stage   对比度放大层
  *         └ .glass     玻璃本身
+ *
+ * 抄进宿主前先读这三条（README §5 坑 2/3/6 有完整说明）：
+ *   1. .glass-stage 的 filter 会重映射子树里的所有颜色 —— 包括文字色，
+ *      详见下方「文字颜色」一段。品牌色放进来会被夹向端点。
+ *   2. .glass-stage 的 filter 会让内部的 position: fixed 变成相对 stage 定位。
+ *   3. 玻璃是固定尺寸的盒子（--glass-w / --glass-h），内容超出会被裁。
  * ========================================================================== */
 
 /* ============================================================
  * 1. 可调参数（全部集中在这里，改这些就够了）
  * ============================================================ */
 :root {
+  color-scheme: light dark;
+
   /* —— 尺寸 —— */
   --glass-w: 100px;
   --glass-h: 100px;
@@ -48,11 +58,28 @@
   --glass-brightness: 0.9;                     /* 整体压暗，让高光更突出 */
   --glass-contrast: 3;                         /* 父层全局对比，放大折射边缘 */
 
+  /* —— 装饰层颜色 ——
+     这 6 个以前是硬编码的（issue #45），现在全部可覆盖。
+     默认值与原值一致，所以观感不变；暗色主题下 ::before 的暗环几乎不可见，
+     那是设计使然（暗色玻璃靠白色 rim 定边），不是 bug。 */
+  --glass-edge: rgba(51, 51, 51, 0.08);        /* 外描边 */
+  --glass-rim-inner: rgba(0, 0, 0, 0.9);       /* ::before 的内圈暗边 */
+  --glass-sheen: rgba(255, 255, 255, 0.8);     /* ::after 的 45° 高光 */
+  --glass-ring-color: rgba(255, 255, 255, 0.2);/* .glass-ring 的细描边 */
+  --glass-icon-shadow: rgba(102, 102, 102, 0.2);  /* 图标投影 */
+  --glass-text-shadow: rgba(102, 102, 102, 0.15); /* 文字投影 */
+
   /* —— 文字颜色 ——
-     .glass 上的 brightness() 会同时压暗里面的文字，所以文字色必须走变量：
-     写死一个中性灰，换到暗色主题就几乎看不见。 */
-  --glass-text: #3e3e3e;                       /* 主要文字 */
-  --glass-text-muted: #6b6b6b;                 /* 次要文字 */
+     必须走变量：.glass 上的 brightness() 会同时压暗里面的文字。
+
+     ⚠ 父层 contrast() 会把文字色重新映射成 c' = clamp(contrast × brightness × c − 1, 0, 1)。
+       取默认值（contrast 3 / brightness 0.9）就是 c' = clamp(2.7c − 1, 0, 1)：
+         c ≤ 0.37 → 纯黑；c ≥ 0.74 → 纯白；只有 0.37~0.74 这一小段是渐变。
+       所以「主文字 / 次要文字」两档只有在落进那一小段时才真的分得开 ——
+       下面两个值就是按这条算出来的：主文字取端点，次要文字取 0.435（渲染后约 0.175）。
+       想留更多层次，就把 --glass-contrast 调小（代价是折射感变弱）。 */
+  --glass-text: #3e3e3e;                       /* 主要文字 → 渲染后纯黑 */
+  --glass-text-muted: #7f7f7f;                 /* 次要文字 → 过滤后约 #6b6b6b（对底 ~5.1:1，与主文字差 ~3:1） */
 
   /* —— 焦点环 ——
      同样必须走变量：写死 #3e3e3e 的话，暗色背景上只有 1.75:1，
@@ -61,7 +88,7 @@
 
   /* —— 高对比模式（prefers-contrast: more）——
      也必须走变量。写死黑色描边时，暗色主题下边界对比度实测从 14.3:1
-     掉到 1.07:1 —— 用户打开「增强对比度」，边界反而消失。 */
+     掉到 1.05:1 —— 用户打开「增强对比度」，边界反而消失。 */
   --glass-contrast-border: rgba(0, 0, 0, 0.4);
   --glass-contrast-rim: rgba(0, 0, 0, 0.6);
   --glass-contrast-outer: rgba(0, 0, 0, 0.35);
@@ -75,6 +102,9 @@
  * 2. 父层：对比度放大
  *    这是整个效果的"放大器"。没有它，模糊边缘会糊成一片，看不出弯折。
  *    必须包住所有 .glass 元素，且不能放在 .glass 自己身上。
+ *
+ *    副作用（README §5 坑 3）：filter 非 none 会成为定位后代的包含块，
+ *    所以这里的 position: fixed 是相对 .glass-stage 而不是视口。
  * ============================================================ */
 .glass-stage {
   filter: contrast(var(--glass-contrast));
@@ -90,22 +120,29 @@
  * 3. 玻璃本体
  * ============================================================ */
 .glass {
-  --w: var(--glass-w);
-  --h: var(--glass-h);
-  --r: var(--glass-r);
-  --tr: var(--glass-taper);
-
   position: relative;
-  z-index: 500;
-  width: var(--w);
-  height: var(--h);
+  /* 不再写 z-index: 500 —— 那会让玻璃压住宿主的下拉/toast（issue #30）。
+     改成 isolation：装饰层的层级只在玻璃内部竞争，不外溢。 */
+  isolation: isolate;
+
+  /* border-box：预设尺寸就是真实像素（issue #29）。
+     以前 content-box + 1px 边框 → 100px 的 icon 实际 102px。 */
+  box-sizing: border-box;
+  width: var(--glass-w);
+  height: var(--glass-h);
   display: flex;
   justify-content: center;
   align-items: center;
-  border-radius: var(--r);
+  border-radius: var(--glass-r);
+
+  /* <button class="glass"> 的复位：让原生按钮与 div 观感一致（issue #32） */
+  appearance: none;
+  font: inherit;
+  margin: 0;
+  padding: 0;
 
   /* 极细描边：比纯白边更"薄" */
-  border: 1px solid rgba(51, 51, 51, 0.08);
+  border: 1px solid var(--glass-edge);
   background: var(--glass-tint);
 
   /* 关键 1：模糊背景。不是 url(#svg)，就是普通 blur */
@@ -123,7 +160,6 @@
     inset 0 0 2px var(--glass-inner-shadow),
     0 4px 8px var(--glass-outer-shadow);
 
-  cursor: pointer;
   transition-property: transform, box-shadow, filter;
   transition-duration: 180ms;
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
@@ -131,7 +167,11 @@
 
 /* 玻璃内的文字默认用变量取色；自己的元素上有 color 时以自己为准。
    同时把溢出挡在边界内 —— .glass--chip 只有 96×36，
-   放"已归档"这种三个中文就会跑出玻璃外面。 */
+   放"已归档"这种三个中文就会跑出玻璃外面。
+
+   注意：这是**固定尺寸**的盒子。内容超出会被静默裁掉，没有省略号也没有滚动条
+   （issue #36）。卡片要装不定长的内容，就别用 --glass-card 的固定高度，
+   自己给 height: auto + min-height。 */
 .glass {
   color: var(--glass-text);
   overflow: hidden;
@@ -146,6 +186,13 @@
   white-space: nowrap;
 }
 
+/* 内容层压在装饰层之上（issue #30）：
+   ::before 是 z-index 0、::after 是 1，内容 2 —— 内圈暗边与 45° 高光不再压在文字上。 */
+.glass > * {
+  position: relative;
+  z-index: 2;
+}
+
 /* 嵌套内容必须复位换行。
    white-space 是继承属性，上面那条 nowrap 会传到内层；而 text-overflow
    只对「该元素自身的行内内容」生效，内层块级子元素的溢出由祖先 overflow 裁剪，
@@ -155,14 +202,25 @@
   overflow-wrap: anywhere;
 }
 
-/* 按下反馈：轻微下沉，不要超过 3% */
-.glass:active {
+/* 按下反馈：轻微下沉，不要超过 3%。
+   只给真正的控件（issue #35）—— 卡片不是控件，不该有手型光标和按压缩放。 */
+.glass:is(button, a, [role="button"], [tabindex]) {
+  cursor: pointer;
+}
+
+.glass:is(button, a, [role="button"], [tabindex]):active {
   transform: scale(0.97);
   filter: brightness(calc(var(--glass-brightness) - 0.05));
 }
 
-/* 焦点环：键盘可达性不能省 */
-.glass:focus-visible,
+/* 焦点环：键盘可达性不能省。
+   两条规则分开写 —— 合在一个选择器列表里的话，不支持 :has() 的引擎
+   会让整条规则作废，连 :focus-visible 的焦点环一起丢（issue #45）。 */
+.glass:focus-visible {
+  outline: 2px solid var(--glass-focus-ring);
+  outline-offset: 3px;
+}
+
 .glass:has(> :focus-visible) {
   outline: 2px solid var(--glass-focus-ring);
   outline-offset: 3px;
@@ -171,28 +229,31 @@
 /* 图标：软投影让它浮在玻璃上，而不是贴在上面。
    偏移必须跟预设高度挂钩：写死 25px 时只对 100px 高的 pill/icon 成立，
    chip 只有 36px 高，阴影会被 overflow: hidden 整段裁掉（等于空操作）；
-   而 pill 上那 25px 的可见副本又会叠出「Get started 像两行」的幽灵。 */
-.glass svg,
+   而 pill 上那 25px 的可见副本又会叠出「Get started 像两行」的幽灵。
+
+   选择器用直接子级（issue #33）：.glass svg 会把卡片内容里 12px 的状态图标
+   也拉到 28px 并带上按 --glass-h 算的偏移。 */
+.glass > svg,
 .glass > img {
   width: 28px;
-  filter: drop-shadow(0 calc(var(--h) * 0.08) calc(var(--h) * 0.025) rgba(102, 102, 102, 0.2));
+  filter: drop-shadow(0 calc(var(--glass-h) * 0.08) calc(var(--glass-h) * 0.025) var(--glass-icon-shadow));
 }
-.glass > span {
-  filter: drop-shadow(0 calc(var(--h) * 0.08) calc(var(--h) * 0.025) rgba(102, 102, 102, 0.15));
+.glass > span:not(.glass-ring):not(.glass-arrow) {
+  filter: drop-shadow(0 calc(var(--glass-h) * 0.08) calc(var(--glass-h) * 0.025) var(--glass-text-shadow));
 }
 
 /* ---- 关键 3：内圈描边（凹透镜感） ---- */
 .glass::before {
   content: '';
   position: absolute;
-  z-index: 1;
+  z-index: 0;
   top: 35%;
   left: 50%;
   transform: translateX(-50%);
-  width: calc(var(--w) - 16px);
-  height: calc(var(--h) - 16px);
-  border-radius: var(--r);
-  border: 1px solid rgba(0, 0, 0, 0.9);
+  width: calc(var(--glass-w) - 16px);
+  height: calc(var(--glass-h) - 16px);
+  border-radius: var(--glass-r);
+  border: 1px solid var(--glass-rim-inner);
   filter: blur(8px);
   pointer-events: none;
 }
@@ -202,15 +263,15 @@
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 501;
-  border-radius: var(--r);
+  z-index: 1;
+  border-radius: var(--glass-r);
   filter: blur(3px);
   background: linear-gradient(
     45deg,
-    rgba(255, 255, 255, 0.8) 0%,
-    transparent var(--tr),
-    transparent calc(100% - var(--tr)),
-    rgba(255, 255, 255, 0.8) 100%
+    var(--glass-sheen) 0%,
+    transparent var(--glass-taper),
+    transparent calc(100% - var(--glass-taper)),
+    var(--glass-sheen) 100%
   );
   pointer-events: none;
 }
@@ -218,16 +279,17 @@
 /* ---- 可选：内层细描边，大尺寸卡片用 ---- */
 .glass-ring {
   position: absolute;
-  width: calc(var(--w) - 9px);
-  height: calc(var(--h) - 9px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--r);
+  width: calc(var(--glass-w) - 9px);
+  height: calc(var(--glass-h) - 9px);
+  border: 1px solid var(--glass-ring-color);
+  border-radius: var(--glass-r);
   filter: blur(1px);
   pointer-events: none;
 }
 
 /* ============================================================
  * 4. 尺寸预设
+ *    icon 就是默认值（:root 里那三个），写出来是为了让用法一眼看全。
  * ============================================================ */
 .glass--icon { --glass-w: 100px; --glass-h: 100px; --glass-r: 9999px; }
 .glass--pill { --glass-w: 320px; --glass-h: 100px; --glass-r: 9999px; --glass-taper: 15%; }
@@ -236,8 +298,8 @@
 
 /* 大尺寸卡片的内圈要收一点，否则会糊 */
 .glass--card::before {
-  width: calc(var(--w) - 24px);
-  height: calc(var(--h) - 24px);
+  width: calc(var(--glass-w) - 24px);
+  height: calc(var(--glass-h) - 24px);
   top: 40%;
 }
 
@@ -254,16 +316,19 @@
     --glass-inner-shadow: rgba(0, 0, 0, 0.9);
     --glass-outer-shadow: rgba(0, 0, 0, 0.45);
     --glass-text: #f5f5f5;
-    --glass-text-muted: #c8c8c8;
+    --glass-text-muted: #969696;
     --glass-focus-ring: #f5f5f5;
     --glass-contrast-border: rgba(255, 255, 255, 0.55);
     --glass-contrast-rim: rgba(255, 255, 255, 0.9);
     --glass-contrast-outer: rgba(0, 0, 0, 0.6);
+    --glass-ring-color: rgba(255, 255, 255, 0.2);
   }
 }
 
-/* 手动切换：<html class="dark"> */
+/* 手动切换：<html class="dark"> / <html class="light">
+   .light 是必须的（issue #45）：只有 .dark 的话，「系统是暗色、页面要亮色」这个场景无解。 */
 .dark {
+  color-scheme: dark;
   --glass-bg: #121214;
   --glass-grid: #2a2a2e;
   --glass-tint: rgba(255, 255, 255, 0.06);
@@ -272,11 +337,30 @@
   --glass-inner-shadow: rgba(0, 0, 0, 0.9);
   --glass-outer-shadow: rgba(0, 0, 0, 0.45);
   --glass-text: #f5f5f5;
-  --glass-text-muted: #c8c8c8;
+  --glass-text-muted: #969696;
   --glass-focus-ring: #f5f5f5;
   --glass-contrast-border: rgba(255, 255, 255, 0.55);
   --glass-contrast-rim: rgba(255, 255, 255, 0.9);
   --glass-contrast-outer: rgba(0, 0, 0, 0.6);
+  --glass-ring-color: rgba(255, 255, 255, 0.2);
+}
+
+.light {
+  color-scheme: light;
+  --glass-bg: #f3f3f3;
+  --glass-grid: #e1e1e1;
+  --glass-tint: rgba(255, 255, 255, 0.04);
+  --glass-rim: rgba(255, 255, 255, 0.9);
+  --glass-rim-soft: rgba(255, 255, 255, 0.55);
+  --glass-inner-shadow: rgba(0, 0, 0, 0.8);
+  --glass-outer-shadow: rgba(0, 0, 0, 0.2);
+  --glass-text: #3e3e3e;
+  --glass-text-muted: #7f7f7f;
+  --glass-focus-ring: #3e3e3e;
+  --glass-contrast-border: rgba(0, 0, 0, 0.4);
+  --glass-contrast-rim: rgba(0, 0, 0, 0.6);
+  --glass-contrast-outer: rgba(0, 0, 0, 0.35);
+  --glass-ring-color: rgba(255, 255, 255, 0.2);
 }
 
 /* ============================================================
@@ -284,17 +368,43 @@
  * ============================================================ */
 @media (prefers-reduced-motion: reduce) {
   .glass { transition: none; }
-  .glass:active { transform: none; }
+  .glass:is(button, a, [role="button"], [tabindex]):active { transform: none; }
 }
 
 /* 高对比模式：box-shadow 是整体覆盖，所以玻璃的"厚度感"会被换掉。
-   这是有意的取舍 —— 此时可辨识的硬边比折射观感更重要。 */
+   这是有意的取舍 —— 此时可辨识的硬边比折射观感更重要。
+   同时把压在内容上的 45° 高光关掉（issue #45）：它降低文字可读性。 */
 @media (prefers-contrast: more) {
   .glass {
     border-color: var(--glass-contrast-border);
     box-shadow:
       inset 0 0 0 2px var(--glass-contrast-rim),
       0 4px 8px var(--glass-contrast-outer);
+  }
+  .glass::after {
+    display: none;
+  }
+}
+
+/* 强制配色（Windows 的「高对比度」主要走这个，而不是 prefers-contrast）。
+   此时 UA 会把 box-shadow 置为 none、背景强制成系统色，
+   整套「厚度 + 高光」失效 —— 与其半死不活，不如主动退化成系统色方块。 */
+@media (forced-colors: active) {
+  .glass-stage {
+    filter: none;
+  }
+  .glass {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    filter: none;
+    color: CanvasText;
+  }
+  .glass::before,
+  .glass::after {
+    display: none;
   }
 }
 

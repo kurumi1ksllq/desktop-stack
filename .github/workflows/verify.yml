@@ -3,36 +3,59 @@ name: verify
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
   contents: read
 
+# 连续 push 时不要排队起多个浏览器（issue #45）
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  # 零依赖的形状检查：文件在不在、有没有被否掉的写法、README 有没有写死行数
+  # 零依赖的形状检查：文件在不在、有没有被否掉的写法、README 有没有写死行数、
+  # 许可证三处是否一致、scripts 与 files 是否自洽（issue #27 / #37 / #42 / #43 / #44）
   verify:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node }}
       - run: node scripts/verify.mjs
-      # 自测：注入 8 处已知违规，确认 verify 真的会红（issue #12）
+      # 自测：逐条注入违规，确认每条规则真的会红、且报错行号指得准
       - run: node scripts/verify.selftest.mjs
+      # 发布检查的自测：临时 git 仓库里造 7 个场景（含 shell 注入载荷）
+      - run: node scripts/release-check.selftest.mjs
+      # 真打一次包，确认 tarball 里有 scripts 注册的那些文件（issue #37）
+      - run: node scripts/pack-check.mjs
 
-  # 真实渲染：断言（主题/对比度/阴影/溢出）+ 预览图指纹
+  # 真实渲染：断言（主题/对比度/阴影/溢出/临时目录）+ 预览图指纹
   # 没有这一步，preview/glass-demo.png 会静默过期（issue #20）
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - uses: browser-actions/setup-chrome@v1
+      - uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1
         id: chrome
       - name: check render
         run: node scripts/check-render.mjs
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+      # 失败时把实际截图传上来 —— 否则维护者手上只有「平均差 0.0xxx」一串数字
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: render-failure
+          path: .render/
+          if-no-files-found: ignore

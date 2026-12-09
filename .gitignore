@@ -1,9 +1,6 @@
 node_modules/
-dist/
 *.log
 .DS_Store
-.verify/
-.ladle/
 .npmrc
 *.tmp
 
@@ -12,4 +9,3 @@ dist/
 
 # 渲染门禁的临时产物（scripts/shot.mjs）
 .render/
-

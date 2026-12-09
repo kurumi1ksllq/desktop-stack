@@ -30,7 +30,7 @@ const chunk = (type, data) => {
 };
 
 export function decodePNG(buf) {
-  let pos = 8, w = 0, h = 0, bitDepth = 0, colorType = 0;
+  let pos = 8, w = 0, h = 0, bitDepth = 0, colorType = 0, interlace = 0;
   const idat = [];
   while (pos < buf.length) {
     const len = buf.readUInt32BE(pos);
@@ -41,13 +41,23 @@ export function decodePNG(buf) {
       h = data.readUInt32BE(4);
       bitDepth = data[8];
       colorType = data[9];
+      interlace = data[12];
     } else if (type === 'IDAT') idat.push(data);
     else if (type === 'IEND') break;
     pos += 12 + len;
   }
+  // 交错图如果按逐行解码，会得到一份乱码网格而且不报错 —— 指纹会莫名其妙地红。
+  // 宁可直接说清楚不支持。
+  if (interlace !== 0) {
+    throw new Error(`不支持交错 PNG（IHDR interlace=${interlace}）；基准图请用非交错图重存一次`);
+  }
   const bpp = { 0: 1, 2: 3, 4: 2, 6: 4 }[colorType];
-  if (!bpp || bitDepth !== 8) {
-    throw new Error(`不支持的 PNG：colorType=${colorType} bitDepth=${bitDepth}`);
+  if (!bpp) {
+    throw new Error(`不支持的 PNG colorType=${colorType}` +
+      (colorType === 3 ? '（调色板 PNG，多半被 pngquant 之类优化过；请重存为 8bit RGB/RGBA）' : ''));
+  }
+  if (bitDepth !== 8) {
+    throw new Error(`不支持的 PNG bitDepth=${bitDepth}（只支持 8）`);
   }
   const raw = inflateSync(Buffer.concat(idat));
   const stride = w * bpp;

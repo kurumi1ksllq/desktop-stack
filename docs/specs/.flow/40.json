@@ -1,0 +1,80 @@
+{
+  "issue": 40,
+  "pr": 46,
+  "title": "渲染链路没有超时，临时 profile 每次静默漏 10MB",
+  "tier": "standard",
+  "tierReason": "要改 CDP 客户端、清理逻辑、CI 超时，并让残留变成可见的失败。",
+  "branch": "issue-27-43-release-and-gates",
+  "createdAt": "2026-12-10T09:40:00+08:00",
+  "stackNote": "本分支与 PR 覆盖 #27 #37 #38 #39 #40 #41 #42 #43 #44；#45 的非 CSS 条目也在这里，CSS 条目留在下一个 PR。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；许可证走 GPL-2.0 由用户拍板。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/40 由 review 结论逐条建立（#27-#45）。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-27-43-release-and-gates，从 main 4d63c79 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "done",
+      "note": "先加判据确认红灯，再改实现转绿（见下方 verification）。"
+    },
+    {
+      "id": "pr",
+      "status": "done",
+      "note": "pull/46 已开。"
+    },
+    {
+      "id": "ci",
+      "status": "done",
+      "note": "verify(22)=pass、verify(24)=pass、render=pass（run 48365174764）"
+    },
+    {
+      "id": "review",
+      "status": "done",
+      "note": "效果轴：5 个脚本全绿，且把 release-check 换回修前版本时新 selftest 红了 5/7；文档轴：README §9/§10、许可段、docs/release.md 的 job 数与命令、NOTICES 的许可证与版权行逐条核对。"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "scripts/lib/render.mjs: CDP.send 加 20s 超时，超时 reject",
+    "scripts/lib/render.mjs: cleanup 改成 kill -> 等待 -> 带重试删除，仍失败时打印警告",
+    "scripts/check-render.mjs: 结束时自检临时目录残留，残留则 exit 1",
+    ".github/workflows/verify.yml: render job 加 timeout-minutes: 5"
+  ],
+  "changes": [
+    {
+      "at": "review",
+      "what": "残留自检做成「本次运行自己创建的那个目录」而不是「扫 %TEMP% 下所有 glass-render-*」",
+      "reason": "历史残留（本机 22 个 / 223MB）不该让新的一次运行失败；只对自己创建的目录负责。"
+    }
+  ],
+  "verification": {
+    "notVerified": [
+      "Windows 上 kill 后多久文件句柄真正释放（用固定重试次数兜底，未做平台标定）"
+    ],
+    "verify": "PASS（6 个必需文件，27 条规则）",
+    "verifySelftest": "PASS（27 条规则全部有用例，30 个注入用例全拦住，且校验报错行号）",
+    "releaseCheckSelftest": "PASS（7 个 git 场景）",
+    "packCheck": "PASS（tarball 16 个文件，与 scripts 自洽）",
+    "renderLocal": "PASS（Edge 158 / Windows x64；指纹平均差 0.0000；临时 profile 清理已断言）",
+    "renderCi": "verify(22)=pass、verify(24)=pass、render=pass（run 48365174764）",
+    "redProof": "把 release-check.mjs 换回修前版本跑新 selftest：7 条里红 5 条（标注 tag 假红、bump、rc 版本、detached HEAD、干净仓库）"
+  },
+  "urls": {
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/46"
+  }
+}

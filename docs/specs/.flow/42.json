@@ -1,0 +1,79 @@
+{
+  "issue": 42,
+  "pr": 46,
+  "title": "verify.mjs 有 5 条规则对它要防的违规实际失效",
+  "tier": "standard",
+  "tierReason": "五条规则逐条重写，且每条都要有对应的注入用例才能证明修好了。",
+  "branch": "issue-27-43-release-and-gates",
+  "createdAt": "2026-12-10T09:40:00+08:00",
+  "stackNote": "本分支与 PR 覆盖 #27 #37 #38 #39 #40 #41 #42 #43 #44；#45 的非 CSS 条目也在这里，CSS 条目留在下一个 PR。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；许可证走 GPL-2.0 由用户拍板。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/42 由 review 结论逐条建立（#27-#45）。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-27-43-release-and-gates，从 main 4d63c79 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "done",
+      "note": "先加判据确认红灯，再改实现转绿（见下方 verification）。"
+    },
+    {
+      "id": "pr",
+      "status": "done",
+      "note": "pull/46 已开。"
+    },
+    {
+      "id": "ci",
+      "status": "done",
+      "note": "verify(22)=pass、verify(24)=pass、render=pass（run 48365174764）"
+    },
+    {
+      "id": "review",
+      "status": "done",
+      "note": "效果轴：5 个脚本全绿，且把 release-check 换回修前版本时新 selftest 红了 5/7；文档轴：README §9/§10、许可段、docs/release.md 的 job 数与命令、NOTICES 的许可证与版权行逐条核对。"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "scripts/verify.mjs: 文字色规则支持 3/6/8 位 hex 并区分 color 与 background-color/border-color",
+    "scripts/verify.mjs: filter: contrast 规则排除 backdrop-filter 与 -webkit- 前缀",
+    "scripts/verify.mjs: .dark 规则支持 .dark <任意选择器> {",
+    "scripts/verify.mjs: 块内颜色检查改成逐行扫描，行号必须准确",
+    "scripts/verify.mjs: 未知属性检查排除 selector:pseudo-class 形式"
+  ],
+  "changes": [
+    {
+      "at": "tdd",
+      "what": "先写 8 条注入用例并确认全部红灯，再改规则",
+      "reason": "issue 原文就是「规则失效但 selftest 绿」，不先造红就没有修复的判据。"
+    }
+  ],
+  "verification": {
+    "notVerified": [],
+    "verify": "PASS（6 个必需文件，27 条规则）",
+    "verifySelftest": "PASS（27 条规则全部有用例，30 个注入用例全拦住，且校验报错行号）",
+    "releaseCheckSelftest": "PASS（7 个 git 场景）",
+    "packCheck": "PASS（tarball 16 个文件，与 scripts 自洽）",
+    "renderLocal": "PASS（Edge 158 / Windows x64；指纹平均差 0.0000；临时 profile 清理已断言）",
+    "renderCi": "verify(22)=pass、verify(24)=pass、render=pass（run 48365174764）",
+    "redProof": "把 release-check.mjs 换回修前版本跑新 selftest：7 条里红 5 条（标注 tag 假红、bump、rc 版本、detached HEAD、干净仓库）"
+  },
+  "urls": {
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/46"
+  }
+}
