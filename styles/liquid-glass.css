@@ -59,6 +59,13 @@
      远低于 WCAG 2.2 对 focus indicator 要求的 3:1。 */
   --glass-focus-ring: #3e3e3e;
 
+  /* —— 高对比模式（prefers-contrast: more）——
+     也必须走变量。写死黑色描边时，暗色主题下边界对比度实测从 14.3:1
+     掉到 1.07:1 —— 用户打开「增强对比度」，边界反而消失。 */
+  --glass-contrast-border: rgba(0, 0, 0, 0.4);
+  --glass-contrast-rim: rgba(0, 0, 0, 0.6);
+  --glass-contrast-outer: rgba(0, 0, 0, 0.35);
+
   /* —— 页面背景（示例用，可以删） —— */
   --glass-bg: #f3f3f3;
   --glass-grid: #e1e1e1;
@@ -130,13 +137,22 @@
   overflow: hidden;
 }
 
-/* 文字塞不下时：不换行、尾部省略，至少不会画出边界 */
+/* 直接子元素：不换行、尾部省略，至少不会画出边界 */
 .glass > span,
 .glass > div {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 嵌套内容必须复位换行。
+   white-space 是继承属性，上面那条 nowrap 会传到内层；而 text-overflow
+   只对「该元素自身的行内内容」生效，内层块级子元素的溢出由祖先 overflow 裁剪，
+   结果是硬切、没有省略号（示例页卡片 .glass > div > .hint 就是这样被切掉的）。 */
+.glass > div > * {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* 按下反馈：轻微下沉，不要超过 3% */
@@ -152,14 +168,17 @@
   outline-offset: 3px;
 }
 
-/* 图标：软投影让它浮在玻璃上，而不是贴在上面 */
+/* 图标：软投影让它浮在玻璃上，而不是贴在上面。
+   偏移必须跟预设高度挂钩：写死 25px 时只对 100px 高的 pill/icon 成立，
+   chip 只有 36px 高，阴影会被 overflow: hidden 整段裁掉（等于空操作）；
+   而 pill 上那 25px 的可见副本又会叠出「Get started 像两行」的幽灵。 */
 .glass svg,
 .glass > img {
   width: 28px;
-  filter: drop-shadow(0 25px 3px rgba(102, 102, 102, 0.2));
+  filter: drop-shadow(0 calc(var(--h) * 0.08) calc(var(--h) * 0.025) rgba(102, 102, 102, 0.2));
 }
 .glass > span {
-  filter: drop-shadow(0 25px 3px rgba(102, 102, 102, 0.15));
+  filter: drop-shadow(0 calc(var(--h) * 0.08) calc(var(--h) * 0.025) rgba(102, 102, 102, 0.15));
 }
 
 /* ---- 关键 3：内圈描边（凹透镜感） ---- */
@@ -237,6 +256,9 @@
     --glass-text: #f5f5f5;
     --glass-text-muted: #c8c8c8;
     --glass-focus-ring: #f5f5f5;
+    --glass-contrast-border: rgba(255, 255, 255, 0.55);
+    --glass-contrast-rim: rgba(255, 255, 255, 0.9);
+    --glass-contrast-outer: rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -252,6 +274,9 @@
   --glass-text: #f5f5f5;
   --glass-text-muted: #c8c8c8;
   --glass-focus-ring: #f5f5f5;
+  --glass-contrast-border: rgba(255, 255, 255, 0.55);
+  --glass-contrast-rim: rgba(255, 255, 255, 0.9);
+  --glass-contrast-outer: rgba(0, 0, 0, 0.6);
 }
 
 /* ============================================================
@@ -266,10 +291,10 @@
    这是有意的取舍 —— 此时可辨识的硬边比折射观感更重要。 */
 @media (prefers-contrast: more) {
   .glass {
-    border-color: rgba(0, 0, 0, 0.4);
+    border-color: var(--glass-contrast-border);
     box-shadow:
-      inset 0 0 0 2px rgba(0, 0, 0, 0.6),
-      0 4px 8px rgba(0, 0, 0, 0.35);
+      inset 0 0 0 2px var(--glass-contrast-rim),
+      0 4px 8px var(--glass-contrast-outer);
   }
 }
 
