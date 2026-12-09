@@ -1,44 +1,16 @@
 {
   "issue": 49,
-  "pr": null,
+  "pr": 50,
   "title": "release-check.selftest.mjs 在 fixture 中途抛异常时泄漏 %TEMP%/glass-release-*，且静默通过",
   "tier": "trivial",
   "tierReason": "只改一个脚本文件的清理结构，加一条自测用例；不涉及行为变化，不需要渲染取证。",
   "branch": "issue-49-selftest-temp-cleanup",
   "createdAt": "2026-12-10T03:45:00+08:00",
   "stages": [
-    {
-      "id": "intent",
-      "status": "done",
-      "note": "用户「修」。范围就是上一轮收尾时发现的那条泄漏路径。"
-    },
-    {
-      "id": "issue",
-      "status": "done",
-      "note": "issues/49，含复刻证据。"
-    },
-    {
-      "id": "branch",
-      "status": "done",
-      "note": "issue-49-selftest-temp-cleanup，从 main e68958d 切出。"
-    },
-    {
-      "id": "pr",
-      "status": "pending"
-    },
-    {
-      "id": "ci",
-      "status": "pending"
-    },
-    {
-      "id": "review",
-      "status": "pending"
-    },
-    {
-      "id": "merge",
-      "status": "pending",
-      "note": "等用户口令。"
-    }
+    "intent",
+    "issue",
+    "branch",
+    "merge"
   ],
   "scope": [
     "scripts/release-check.selftest.mjs: 新增全局临时目录登记表 + process.on('exit'/'SIGINT'/'SIGTERM') 统一清理",
@@ -48,6 +20,12 @@
   ],
   "changes": [],
   "verification": {
-    "notVerified": []
+    "redProof": "对照组移除 exit 钩子后必须残留，CI 日志实测「前 0 / 后 1」",
+    "ci": "verify(22)=pass、verify(24)=pass、render=pass，run 48392701672",
+    "notVerified": [
+      "SIGTERM 分支只写了没真发信号验证",
+      "仅 Windows 本地实跑，Linux 由 CI 覆盖"
+    ],
+    "local": "verify OK / verify.selftest 32 用例 / release-selftest 8 场景 / cleanup-check 3 判据 / pack-check OK；跑完 %TEMP%/glass-* = 0"
   }
 }
