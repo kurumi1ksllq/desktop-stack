@@ -310,17 +310,22 @@ desktop-stack/
 │   ├── glass-demo.png        ← 实测截图
 │   └── refraction-vs-blur.png← SVG 方案 vs 纯 blur 对照
 ├── scripts/
-│   ├── verify.mjs            ← 零依赖自检：必需文件 / 样式写法 / 文字色走变量
+│   ├── verify.mjs            ← 零依赖自检：必需文件 / 样式写法 / 文字色走变量 / README 行数
+│   ├── check-render.mjs      ← 渲染门禁：真浏览器跑示例页，断言 + 预览图指纹
+│   ├── shot.mjs              ← 重拍预览图（用本机 Edge/Chrome，不需要 Electron）
+│   ├── lib/render.mjs        ← 上面的共用件：找浏览器、CDP 驱动、取计算样式
+│   ├── lib/png.mjs           ← 上面的共用件：PNG 编解码 + 亮度指纹
 │   └── run-electron.ps1      ← 可选：在 Electron 里截图复核（要你自己的 electron 运行时）
 ├── .github/workflows/
-│   └── verify.yml            ← CI：每次 push / PR 跑一遍 verify.mjs
+│   └── verify.yml            ← CI：verify（形状）+ render（真渲染 + 指纹）
 ├── package.json              ← 只导出 styles/liquid-glass.css
 ├── LICENSE
 ├── THIRD-PARTY-NOTICES.md
 └── README.md                 ← 本文档
 ```
 
-**没有 `src/`、没有 `dist/`、没有构建步骤。** 整个仓库就是「一个 CSS 文件 + 一个示例页 + 一份文档」。
+**没有 `src/`、没有 `dist/`、没有构建步骤，也没有 npm 依赖。** 整个仓库就是「一个 CSS 文件 + 一个示例页 + 一份文档」，
+外加几个只用 Node 内置模块写成的检查脚本（`node:fs` / `node:zlib` / 全局 `WebSocket` / 全局 `fetch`）。
 
 原本的 React 封装（`LiquidGlass` 组件、`useGlass` hook、spring/drag 工具）和 SVG `feDisplacementMap` 折射引擎已经删除 —— 理由见 §8 和下面的迁移说明。
 
@@ -334,13 +339,36 @@ node scripts/verify.mjs
 # 期望：[verify] OK — 5 个必需文件齐全，样式与示例通过检查
 ```
 
-`verify.mjs` 查的是**形状**：必需文件在不在、有没有用被否掉的写法、文字色有没有走变量。
+`verify.mjs` 查的是**形状**：必需文件在不在、有没有用被否掉的写法、文字色有没有走变量、README 有没有写死行数。
 它**不能**替你判断观感 —— 观感只能看图。
 
 ```powershell
-# 2. 浏览器：直接打开 examples/glass-demo.html（最快）
+# 2. 渲染门禁：用本机浏览器真跑一遍示例页（不需要 Electron，也不需要装任何依赖）
+node scripts/check-render.mjs
+# 期望：[render] OK — 主题、对比度、阴影、溢出、指纹全部通过
+```
 
-# 3. Electron 里截图（可选，仓库不带 electron 运行时）
+`check-render.mjs` 会自己找 Edge / Chrome / Chromium（找不到时用 `--browser <path>` 或 `CHROME_PATH` 指定），
+用 DevTools Protocol 打开示例页，做两层检查：
+
+| 层 | 查什么 | 抓得住 | 抓不住 |
+|---|---|---|---|
+| **断言** | 主题是否真的切换、高对比描边合成后的对比度是否 ≥ 3:1、chip 阴影偏移是否超出预设高度、嵌套文字是否换行且不溢出 | 上面这些具体结论的回归 | 其他观感变化 |
+| **指纹** | 把截图压成 40×21 平均亮度网格，和 `preview/glass-demo.png` 比对 | 主题翻转、元素缺失、整体配色漂移 | 像素级细节 |
+
+指纹刻意做得很粗：跨平台字体差异平均差约 0.0015，而基准图主题错配是 0.85、少一个元素是 0.03，
+阈值取 0.05 —— 只挡"图静默过期"，不当像素级回归用。
+
+```powershell
+# 3. 改动观感之后，重拍预览图（覆盖 preview/glass-demo.png）
+node scripts/shot.mjs
+node scripts/shot.mjs --theme light --out .render/light.png   # 亮色 / 只出图不覆盖
+```
+
+```powershell
+# 4. 浏览器：直接打开 examples/glass-demo.html（最快，不需要任何命令）
+
+# 5. Electron 里截图（可选，仓库不带 electron 运行时）
 .\scripts\run-electron.ps1 -ElectronDir 'C:\path\to\node_modules\electron\dist'
 #   或者：.\scripts\run-electron.ps1 -ElectronExe 'C:\path\to\electron.exe'
 ```
