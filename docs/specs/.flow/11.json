@@ -1,0 +1,63 @@
+{
+  "issue": 11,
+  "pr": 21,
+  "title": "高对比模式走变量、drop-shadow 跟随尺寸、嵌套文字复位换行（并处理 #8 #7 #9）",
+  "tier": "standard",
+  "tierReason": "改 styles / scripts / README / package.json / 预览图五处，且三条都是需要真渲染取证的观感缺陷，不属于改一行能收口的 trivial。",
+  "branch": "issue-11-contrast-shadow-overflow",
+  "createdAt": "2026-12-10T00:17:00+08:00",
+  "urls": {
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/21"
+  },
+  "relatedIssues": [7, 8, 9, 11, 20],
+  "stages": [
+    { "id": "intent", "status": "done", "note": "用户「开始吧」，确认按 #11 → #8 → #20 → #12 的顺序开工。" },
+    { "id": "issue", "status": "done", "note": "复用 #11/#8/#7/#9；上一轮已由两个零上下文 subagent 复审并改写过正文。" },
+    { "id": "branch", "status": "done", "note": "issue-11-contrast-shadow-overflow，从 main 927dcdb 切出。" },
+    { "id": "tdd", "status": "done", "note": "先给 verify.mjs 加 5 条契约、确认 6 条红灯，再改 CSS 转绿；README 行数契约先红后绿。" },
+    { "id": "pr", "status": "done", "note": "pull/21 已开，含改动表、效果轴/文档轴证据、视觉变更说明。" },
+    { "id": "ci", "status": "pending", "note": "等 GitHub Actions 结果。" },
+    { "id": "review", "status": "done", "note": "效果轴：Edge 158 headless + CDP，改前/改后各 3 个媒体条件取 computed style，并做像素比对与 2× 放大对照。文档轴：契约 + README 一致性。" },
+    { "id": "merge", "status": "pending", "note": "等用户「合并」口令。" }
+  ],
+  "scope": [
+    "styles/liquid-glass.css: 新增 --glass-contrast-{border,rim,outer}（:root + 暗色媒体查询 + .dark 三处）；prefers-contrast 块改用变量；drop-shadow 改 calc(var(--h) * 0.08) / (var(--h) * 0.025)；新增 .glass > div > * 复位 white-space",
+    "scripts/verify.mjs: 新增 5 条契约（prefers-contrast 不得写死颜色、必须定义对比度变量、drop-shadow 必须跟随 --h、必须有 white-space: normal、README 不得写死行数）",
+    "README.md: §0 加「不做真实折射」口径说明；§3 关键 1 去掉「看起来就像折射」；§4 参数表补 3 个变量；§6 两条改写；三处行数声明删除；首屏图加生成条件",
+    "package.json: 1.0.3 -> 1.0.4",
+    "preview/glass-demo.png: 重拍（Edge 158 headless / 暗色 / 1064x555）"
+  ],
+  "changes": [
+    {
+      "at": "tdd",
+      "what": "契约里「drop-shadow 必须是 calc + var(--h)」这一条，最初只要求「不能是固定 px」",
+      "reason": "第一版实现按 0.25 系数改完，pill 仍是 25px，等于没动 #8 的前半（重影）。把契约写死为必须引用 --h 之后，才逼出真正的按尺寸缩放。"
+    },
+    {
+      "at": "review",
+      "what": "系数从 0.25 调到 0.08",
+      "reason": "0.25 只是让 chip 的阴影落回框内，pill 的重影照旧。0.08 让 pill 的投影从「分离的第二行」变成「贴着文字的软边」，2× 放大对照确认重影消失。代价是失去了原来的悬浮感，已在 PR 里写明。"
+    },
+    {
+      "at": "review",
+      "what": "截图从 2× 改为 1× 1064x555",
+      "reason": "与仓库里原有那张图的尺寸保持一致，便于直接对比新旧观感；2× 会让文件体积翻倍而没有信息增益。"
+    }
+  ],
+  "verification": {
+    "verifyRepo": "PASS（exit 0）",
+    "contrastDarkMoreBefore": "1.32:1（描边 rgba(0,0,0,0.4) 压在 #121214 上）",
+    "contrastDarkMoreAfter": "12.95:1（描边 rgba(255,255,255,0.55)），WCAG 1.4.11 要求 3:1",
+    "dropShadowPill": "PASS（改前 0 25px 3px -> 改后 0 8px 2.5px，2× 放大对照确认重影消失）",
+    "dropShadowChip": "PASS（改前 25px 被 overflow:hidden 整段裁掉 -> 改后 2.88px 落在框内，文本框高 16px、底部余量 11px）",
+    "nestedOverflow": "PASS（hint white-space nowrap -> normal；scrollWidth/clientWidth 407/276 -> 276/276）",
+    "focusRingUnchanged": "PASS（rgb(245,245,245)，本轮未触碰）",
+    "screenshotRefreshed": "PASS（preview/glass-demo.png 76174B -> 73212B，1064x555）",
+    "notVerified": [
+      "Safari / Firefox 观感（本机只有 Edge/Chromium）",
+      "200% 高 DPI 下的 1px 高光",
+      "同屏 20+ 玻璃元素帧率",
+      "真实屏幕阅读器对示例卡的朗读（#10 未在本 PR 范围内）"
+    ]
+  }
+}
