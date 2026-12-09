@@ -1,0 +1,62 @@
+{
+  "issue": 32,
+  "pr": null,
+  "title": "示例页的按钮用 div[role=button]，键盘无法激活；verify 又禁止 <script>",
+  "tier": "standard",
+  "tierReason": "CSS 视觉行为改动 + 渲染断言 + 预览图重拍，需要真浏览器取证才能收口。",
+  "branch": "issue-28-36-css",
+  "createdAt": "2026-12-10T09:55:00+08:00",
+  "stackNote": "叠在 PR #46（issue-27-43-release-and-gates）上；#46 合入后本分支 rebase 到 main。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；第二批是 CSS 实现层。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/32。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-28-36-css，从 issue-27-43-release-and-gates 8df3122 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "in_progress",
+      "note": "先给 check-render / verify 加断言与规则，再改 CSS。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "examples/glass-demo.html: 两个控件改成 <button type=\"button\">；button 里只能是 phrasing content，装饰层 div 改 span",
+    "styles/liquid-glass.css: .glass 加 appearance/font/margin/padding 复位",
+    "README.md §6: 键盘可达一栏只留原生 button，写明 role=button 为什么不行",
+    "scripts/check-render.mjs: 断言 9 —— 可聚焦的 .glass 必须都是 BUTTON"
+  ],
+  "changes": [],
+  "verification": {
+    "notVerified": [
+      "Safari / Firefox 观感",
+      "200% 高 DPI"
+    ]
+  }
+}

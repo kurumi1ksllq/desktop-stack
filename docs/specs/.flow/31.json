@@ -1,0 +1,61 @@
+{
+  "issue": 31,
+  "pr": null,
+  "title": ".glass-stage 的 filter 让内部 position: fixed 失效，README 坑 3 未覆盖",
+  "tier": "standard",
+  "tierReason": "CSS 视觉行为改动 + 渲染断言 + 预览图重拍，需要真浏览器取证才能收口。",
+  "branch": "issue-28-36-css",
+  "createdAt": "2026-12-10T09:55:00+08:00",
+  "stackNote": "叠在 PR #46（issue-27-43-release-and-gates）上；#46 合入后本分支 rebase 到 main。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；第二批是 CSS 实现层。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/31。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-28-36-css，从 issue-27-43-release-and-gates 8df3122 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "in_progress",
+      "note": "先给 check-render / verify 加断言与规则，再改 CSS。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "README.md §5 坑 3 重写：区分「filter 改变包含块」与「backdrop-filter 可能失效」，附实测数字",
+    "scripts/lib/render.mjs: PROBE 现场造一个 fixed 元素量 fixedIsViewportRelative",
+    "scripts/check-render.mjs: 断言 10 锁住这个行为（变了就说明文档该改）"
+  ],
+  "changes": [],
+  "verification": {
+    "notVerified": [
+      "Safari / Firefox 观感",
+      "200% 高 DPI"
+    ]
+  }
+}

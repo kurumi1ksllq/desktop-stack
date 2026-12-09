@@ -1,0 +1,61 @@
+{
+  "issue": 30,
+  "pr": null,
+  "title": ".glass 的 z-index: 500 会压住宿主浮层，::before/::after 画在内容之上",
+  "tier": "standard",
+  "tierReason": "CSS 视觉行为改动 + 渲染断言 + 预览图重拍，需要真浏览器取证才能收口。",
+  "branch": "issue-28-36-css",
+  "createdAt": "2026-12-10T09:55:00+08:00",
+  "stackNote": "叠在 PR #46（issue-27-43-release-and-gates）上；#46 合入后本分支 rebase 到 main。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；第二批是 CSS 实现层。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/30。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-28-36-css，从 issue-27-43-release-and-gates 8df3122 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "in_progress",
+      "note": "先给 check-render / verify 加断言与规则，再改 CSS。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "styles/liquid-glass.css: 去掉 z-index: 500，改 isolation: isolate",
+    "styles/liquid-glass.css: ::before z-index 1→0、::after 501→1，内容层加 z-index: 2",
+    "README.md §5: 新增坑 7 说明层叠封闭"
+  ],
+  "changes": [],
+  "verification": {
+    "notVerified": [
+      "Safari / Firefox 观感",
+      "200% 高 DPI"
+    ]
+  }
+}

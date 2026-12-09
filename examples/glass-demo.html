@@ -15,42 +15,48 @@
   .row   { display: flex; gap: 10px; align-items: center; }
   .label { font-size: 26px; font-family: '微软雅黑', serif; letter-spacing: .02em; color: var(--glass-text); }
   .chip-label { font-size: 12px; color: var(--glass-text-muted); }
+  /* 卡片内的小图标：用来证明 .glass > svg 不会把嵌套图标也拉到 28px（issue #33） */
+  .inline-icon { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
 </style>
 </head>
 <body class="glass-page">
 <div class="glass-stage">
 
-  <!-- icon：圆形按钮 -->
-  <div class="glass glass--icon" tabindex="0" role="button" aria-label="添加">
+  <!-- icon：圆形按钮。用原生 <button>，Enter/Space 天然可用（issue #32） -->
+  <button class="glass glass--icon" type="button" aria-label="添加">
     <svg viewBox="0 0 1024 1024" width="28" height="28" aria-hidden="true">
       <path d="M426.67 426.67H85.55A85.42 85.42 0 0 0 0 512c0 47.45 38.31 85.33 85.55 85.33h341.12v341.12c0 47.27 38.19 85.55 85.33 85.55 47.45 0 85.33-38.31 85.33-85.55V597.33h341.12A85.42 85.42 0 0 0 1024 512c0-47.45-38.31-85.33-85.55-85.33H597.33V85.55A85.42 85.42 0 0 0 512 0c-47.45 0-85.33 38.31-85.33 85.55v341.12z" fill="currentColor"/>
     </svg>
-    <div class="glass-ring"></div>
-  </div>
+    <!-- button 里只能是 phrasing content，所以装饰层用 span 而不是 div -->
+    <span class="glass-ring"></span>
+  </button>
 
   <!-- pill：主按钮 -->
-  <div class="glass glass--pill" tabindex="0" role="button">
+  <button class="glass glass--pill" type="button">
     <span class="label">Get started</span>
-    <div style="position:absolute;right:18px;width:52px;height:52px;display:grid;place-items:center;background:var(--glass-text);border-radius:50%;box-shadow:0 0 6px rgba(0,0,0,.3)">
+    <span class="glass-arrow" style="position:absolute;right:18px;width:52px;height:52px;display:grid;place-items:center;background:var(--glass-text);border-radius:50%;box-shadow:0 0 6px rgba(0,0,0,.3)">
       <svg viewBox="0 0 1024 1024" width="20" height="20" aria-hidden="true">
         <path d="M779.18 473.23 322.35 16.4a54.83 54.83 0 0 0-77.53 77.54l418.06 418.06L244.82 930.06a54.83 54.83 0 0 0 77.53 77.53L779.18 550.77a54.83 54.83 0 0 0 0-77.54z" fill="var(--glass-bg)"/>
       </svg>
-    </div>
-  </div>
+    </span>
+  </button>
 
-  <!-- chip：小标签 -->
+  <!-- chip：小标签（装饰用，96×36 小于 44×44 触控目标） -->
   <div class="glass glass--chip"><span class="chip-label">chip</span></div>
 
   <!-- card：卡片（不是控件，所以不进 tab 顺序，只给它一个可读的名称） -->
   <div class="glass glass--card" role="group" aria-labelledby="card-title">
     <div style="padding:22px;text-align:left;align-self:flex-start">
       <div class="title" id="card-title">素材库</div>
-      <div class="sub">24 个素材 · 按最近修改排序</div>
+      <div class="sub">
+        <svg class="inline-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/></svg>
+        24 个素材 · 按最近修改排序
+      </div>
       <div class="hint">
         看左右边缘：背景网格被压弯，中心保持清晰。这就是「液态」和「磨砂」的分界。
       </div>
     </div>
-    <div class="glass-ring"></div>
+    <span class="glass-ring"></span>
   </div>
 
 </div>

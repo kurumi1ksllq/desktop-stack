@@ -50,6 +50,8 @@ const RULES = [
   'scripts-files-consistency',
   'no-shell-string-exec',
   'readme-single-electron-version',
+  'glass-box-sizing',
+  'no-bare-var-aliases',
 ];
 
 if (argv.includes('--list-rules')) {
@@ -105,11 +107,11 @@ function blockRange(css, openBrace) {
 const KNOWN_PROPERTIES = new Set([
   'align-items', 'appearance', 'backdrop-filter', 'background', 'background-color',
   'background-image', 'background-size', 'border', 'border-color', 'border-radius',
-  'box-shadow', 'box-sizing', 'color', 'content', 'cursor', 'display', 'filter',
-  'flex-wrap', 'font', 'gap', 'height', 'inset', 'justify-content', 'left', 'margin',
-  'max-width', 'min-height', 'outline', 'outline-color', 'outline-offset', 'overflow',
-  'overflow-wrap', 'padding', 'place-items', 'pointer-events', 'position', 'text-align',
-  'text-overflow', 'top', 'transform', 'transition', 'transition-duration',
+  'box-shadow', 'box-sizing', 'color', 'color-scheme', 'content', 'cursor', 'display',
+  'filter', 'flex-wrap', 'font', 'gap', 'height', 'inset', 'isolation', 'justify-content',
+  'left', 'margin', 'max-width', 'min-height', 'outline', 'outline-color', 'outline-offset',
+  'overflow', 'overflow-wrap', 'padding', 'place-items', 'pointer-events', 'position',
+  'text-align', 'text-overflow', 'top', 'transform', 'transition', 'transition-duration',
   'transition-property', 'transition-timing-function', 'user-select', 'white-space',
   'width', 'z-index',
 ]);
@@ -237,6 +239,35 @@ if (existsSync(cssPath)) {
   // 嵌套内容必须复位 white-space
   if (!/white-space:\s*normal/.test(css)) {
     fail('nested-white-space-reset', CSS_REL, 0, '缺少 white-space: normal 复位，嵌套结构会被祖先 nowrap 硬切');
+  }
+
+  // .glass 必须是 border-box（issue #29）：
+  // content-box + 1px 边框会让 100px 的 icon 渲染成 102px，
+  // 而且装了 preflight 的宿主会把它变回 100px —— 同一份文件两种尺寸。
+  const glassOpen = /^\.glass\s*\{/m.exec(css);
+  if (!glassOpen) {
+    fail('glass-box-sizing', CSS_REL, 0, '找不到 `.glass {` 规则块');
+  } else {
+    const r = blockRange(css, glassOpen.index + glassOpen[0].length - 1);
+    const body = r ? css.slice(r.start + 1, r.end) : '';
+    if (!/(?<![\w-])box-sizing\s*:\s*border-box/.test(body)) {
+      fail('glass-box-sizing', CSS_REL, lineOf(css, glassOpen.index),
+        '.glass 缺少 box-sizing: border-box —— 预设尺寸会因 1px 边框多出 2px，且随宿主的 reset 漂移');
+    }
+  }
+
+  // 内部短别名 --w/--h/--r/--tr 会继承进整棵子树，遮蔽宿主的同名 token（issue #34）
+  for (const alias of ['--w', '--h', '--r', '--tr']) {
+    const declared = new RegExp(`(?<![\\w-])${alias}\\s*:`);
+    if (declared.test(css)) {
+      const idx = css.search(declared);
+      at('no-bare-var-aliases', idx, `定义了裸别名 ${alias}（会继承进玻璃子树，遮蔽宿主同名变量），直接用 --glass-* 即可`);
+    }
+    const used = new RegExp(`var\\(\\s*${alias}\\s*[,)]`);
+    if (used.test(css)) {
+      const idx = css.search(used);
+      at('no-bare-var-aliases', idx, `使用了裸别名 var(${alias})，改用 var(--glass-*)`);
+    }
   }
 }
 
