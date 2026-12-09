@@ -357,7 +357,7 @@ c' = clamp(contrast × brightness × c − 0.5 × contrast + 0.5, 0, 1)
 
 ---
 
-## 7. 在 Electron 里跑的两个环境坑
+## 7. 在 Electron 里跑的三个环境坑
 
 ### 坑 A：`ELECTRON_RUN_AS_NODE=1` 让 Electron 进 Node 模式
 
@@ -403,6 +403,36 @@ await win.webContents.capturePage({ x: 0, y: 0, width: W, height: H });  // ✅ 
 
 ---
 
+### 坑 C：Electron 起了就崩（`0xC0000005`）—— 先换 `--user-data-dir`
+
+**实测（2026-12-10，Electron 45.x / Windows x64）**：一个最小的 app
+（`app.whenReady()` → `BrowserWindow` → 载入 `data:` URL）在本机**恒定崩溃**，
+WER 记录 6 次偏移全部相同：`0xC0000005 @ 0x7f25c2b`。
+
+排查了一整轮才发现和 Electron 无关：
+
+| 试过 | 结果 |
+|---|---|
+| 换一个更老的大版本做对照（v40.x） | 崩在**同一处** → 不是 45 的回归 |
+| `--no-sandbox` / `--disable-gpu` / `--single-process` / `--no-zygote` / `--in-process-gpu` | 全崩 |
+| 绕过 `crashReporter.start()` | 还是崩 |
+| 干净环境块（绕开坑 A 的 `ELECTRON_RUN_AS_NODE`） | 还是崩 |
+| **加 `--user-data-dir=<新目录>`** | **立刻正常，exitCode=0** |
+
+**根因**：`%APPDATA%\Electron` 这个**默认 profile 坏了**。Electron 在初始化 Chromium
+用户数据目录时读到了坏状态，然后在 `whenReady()` 之前就挂了 —— 崩得太早，
+所以看起来像"起不来"，实际是"卡在 profile 上"。
+
+**解法**：
+
+```powershell
+electron . --user-data-dir="$env:TEMP\my-app-debug"
+```
+
+或者在你的 app 里，测试/CI 场景显式设 `app.setPath('userData', <临时目录>)`。
+
+> 同一次实测还顺带复现了**坑 B**：`capturePage()` 不带 region 在 Electron 45.x 上
+> 依然抛 `UnknownVizError`，传 `{ x, y, width, height }` 就好了。
 ## 8. 为什么不用 SVG `feDisplacementMap`
 
 旧方案（ui-kit 的 `refraction.ts`）用 `feDisplacementMap` 烘焙位移贴图，理论上能做到真折射。实测在本机：
