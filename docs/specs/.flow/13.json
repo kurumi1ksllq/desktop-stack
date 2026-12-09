@@ -1,0 +1,71 @@
+{
+  "issue": 13,
+  "pr": 23,
+  "title": "加渲染门禁，让「已实测」可复现、让预览图不再静默过期（吸收 #20）",
+  "tier": "standard",
+  "tierReason": "新增 4 个脚本文件 + CI job + README 重写，且核心是阈值标定这类需要实测才能定的东西，不属于 trivial。",
+  "branch": "issue-13-render-gate",
+  "createdAt": "2026-12-10T00:40:00+08:00",
+  "urls": {
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/23"
+  },
+  "absorbedIssues": [20],
+  "stages": [
+    { "id": "intent", "status": "done", "note": "用户「两件遗留都要做」；本 PR 是其中第二件（#20 并入 #13）。" },
+    { "id": "issue", "status": "done", "note": "#13 保留为总 issue，#20 已关闭并注明并入理由。" },
+    { "id": "branch", "status": "done", "note": "issue-13-render-gate，从 main 92a78c0 切出。" },
+    { "id": "tdd", "status": "done", "note": "先写门禁脚本并用 4 组标定实验确认它能红能绿，再据实验数据定阈值。" },
+    { "id": "pr", "status": "done", "note": "pull/23 已开，含标定表与跨平台风险说明。" },
+    { "id": "ci", "status": "done", "note": "verify=pass、render=pass（Linux + Chrome for Testing 161）。" },
+    { "id": "review", "status": "done", "note": "效果轴：4 组标定实验 + CI 跨平台实测；文档轴：README §9/§10 与目录树同步、npm pack 确认新脚本不进包。" },
+    { "id": "merge", "status": "pending", "note": "等用户「合并」口令。" }
+  ],
+  "scope": [
+    "scripts/lib/render.mjs: 浏览器查找（CHROME_PATH / 各平台常见路径）+ CDP 客户端 + 场景渲染 + 页面内取数探针；CI 下自动加 --no-sandbox / --disable-dev-shm-usage",
+    "scripts/lib/png.mjs: PNG 编解码（zlib）+ WCAG 相对亮度 + 40x21 亮度指纹 + 网格差分",
+    "scripts/shot.mjs: 零 Electron 重拍预览图，支持 --theme / --out / --browser",
+    "scripts/check-render.mjs: 渲染门禁，6 组断言 + 指纹比对",
+    ".github/workflows/verify.yml: 新增 render job（browser-actions/setup-chrome@v1）",
+    "README.md: §9 目录树、§10 复跑步骤（新增渲染门禁与重拍）",
+    "package.json: 1.0.4 -> 1.1.0，新增 check:render / shot",
+    ".gitignore: 加 .render/"
+  ],
+  "calibration": [
+    { "experiment": "字体 fallback（serif 替掉 Segoe UI/微软雅黑）", "meanAbsL": 0.0015, "changedRatio": 0.0, "expected": "放行", "actual": "放行" },
+    { "experiment": "基准图主题错配（亮色图当基准）", "meanAbsL": 0.8499, "changedRatio": 0.999, "expected": "拦住", "actual": "拦住" },
+    { "experiment": "示例页少一个 chip 元素", "meanAbsL": 0.0289, "changedRatio": 0.079, "expected": "拦住", "actual": "拦住（断言同时命中：.glass 数量 3、filter 解析失败）" },
+    { "experiment": "回退到修复前的 CSS（927dcdb）", "meanAbsL": 0.0009, "changedRatio": 0.001, "expected": "断言拦住", "actual": "4 条断言全部命中：合成对比度 1.05:1、缺 --glass-contrast-rim、white-space=nowrap、scrollWidth 407 > 276" }
+  ],
+  "gate": {
+    "meanAbsL": 0.05,
+    "changedRatio": 0.05,
+    "cellThreshold": 0.12,
+    "grid": "40x21",
+    "note": "最后一组实验说明了设计意图：指纹抓不住 #11/#8/#7 这类细微视觉变化（0.0009），它们由断言守；指纹只负责判断预览图是否还和当前样式对得上。"
+  },
+  "changes": [
+    {
+      "at": "tdd",
+      "what": "changedRatio 阈值从 0.10 收到 0.05",
+      "reason": "标定发现「少一个元素」是 7.9%，10% 的阈值放不过它；字体差异是 0.0%，收到 5% 仍有充足余量。"
+    },
+    {
+      "at": "review",
+      "what": "高对比断言从「描边亮度 > 0.5」改成「合成到页面底色后的对比度 >= 3:1」",
+      "reason": "描边是半透明的（rgba(255,255,255,.55)），只看声明的颜色会高估——0.55 的白叠在 #121214 上并不是白色。合成后再算才是 WCAG 1.4.11 要求的算法，实测 6.20:1。"
+    }
+  ],
+  "verification": {
+    "verifyLocal": "PASS（exit 0）",
+    "renderLocal": "PASS（Edge 158 / Windows x64；指纹平均差 0.0000）",
+    "renderCi": "PASS（Chrome/161.0.8212.0 / ubuntu-latest；指纹平均差 0.0032，显著变化格 0.8%）",
+    "crossPlatformMargin": "指纹余量 15.6 倍（0.0032 vs 0.05）、变化格余量 6.3 倍（0.8% vs 5%）",
+    "crossPlatformDifferences": "提示语宽度 276/276（Windows）vs 244/244（Linux，字体 fallback），两者都不溢出；高对比合成对比度与 chip 阴影偏移完全一致（与字体无关）",
+    "npmPackUnaffected": "PASS（pnpm pack 仍只有 7 个文件，新脚本不进包）",
+    "notVerified": [
+      "Safari / Firefox（脚本只驱动 Chromium 内核）",
+      "macOS 上的路径探测（候选路径写了，但没有机器验证）",
+      "200% 高 DPI"
+    ]
+  }
+}
