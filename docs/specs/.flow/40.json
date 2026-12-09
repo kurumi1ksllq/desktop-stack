@@ -1,6 +1,6 @@
 {
   "issue": 40,
-  "pr": null,
+  "pr": 46,
   "title": "渲染链路没有超时，临时 profile 每次静默漏 10MB",
   "tier": "standard",
   "tierReason": "要改 CDP 客户端、清理逻辑、CI 超时，并让残留变成可见的失败。",
@@ -25,20 +25,23 @@
     },
     {
       "id": "tdd",
-      "status": "in_progress",
-      "note": "先给 verify.selftest.mjs 加注入用例确认红灯，再改实现。"
+      "status": "done",
+      "note": "先加判据确认红灯，再改实现转绿（见下方 verification）。"
     },
     {
       "id": "pr",
-      "status": "pending"
+      "status": "done",
+      "note": "pull/46 已开。"
     },
     {
       "id": "ci",
-      "status": "pending"
+      "status": "done",
+      "note": "verify(22)=pass、verify(24)=pass、render=pass（run 48365174764）"
     },
     {
       "id": "review",
-      "status": "pending"
+      "status": "done",
+      "note": "效果轴：5 个脚本全绿，且把 release-check 换回修前版本时新 selftest 红了 5/7；文档轴：README §9/§10、许可段、docs/release.md 的 job 数与命令、NOTICES 的许可证与版权行逐条核对。"
     },
     {
       "id": "merge",
@@ -62,6 +65,16 @@
   "verification": {
     "notVerified": [
       "Windows 上 kill 后多久文件句柄真正释放（用固定重试次数兜底，未做平台标定）"
-    ]
+    ],
+    "verify": "PASS（6 个必需文件，27 条规则）",
+    "verifySelftest": "PASS（27 条规则全部有用例，30 个注入用例全拦住，且校验报错行号）",
+    "releaseCheckSelftest": "PASS（7 个 git 场景）",
+    "packCheck": "PASS（tarball 16 个文件，与 scripts 自洽）",
+    "renderLocal": "PASS（Edge 158 / Windows x64；指纹平均差 0.0000；临时 profile 清理已断言）",
+    "renderCi": "verify(22)=pass、verify(24)=pass、render=pass（run 48365174764）",
+    "redProof": "把 release-check.mjs 换回修前版本跑新 selftest：7 条里红 5 条（标注 tag 假红、bump、rc 版本、detached HEAD、干净仓库）"
+  },
+  "urls": {
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/46"
   }
 }
