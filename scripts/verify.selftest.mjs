@@ -23,9 +23,27 @@ const root = resolve(import.meta.dirname, '..');
 const verifyPath = join(root, 'scripts', 'verify.mjs');
 const SKIP = new Set(['.git', 'node_modules', '.probe', '.render', '.verify']);
 
+/** 临时目录登记表：进程退出时统一清（issue #49） */
+const tempDirs = new Set();
+function removeTemp(dir) {
+  tempDirs.delete(dir);
+  try { rmSync(dir, { recursive: true, force: true }); } catch {}
+}
+process.on('exit', () => {
+  for (const d of [...tempDirs]) removeTemp(d);
+  // 按前缀兜底扫一遍：死在「目录建好、还没登记」之间时，登记表里没有它
+  try {
+    for (const name of readdirSync(tmpdir())) {
+      if (!name.startsWith('glass-verify-')) continue;
+      try { rmSync(join(tmpdir(), name), { recursive: true, force: true }); } catch {}
+    }
+  } catch {}
+});
+
 /** 把仓库复制到一个全新的临时目录（不带 .git，但留一个空目录让「源码仓库」分支成立） */
 function copyRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'glass-verify-'));
+  tempDirs.add(dir);
   cpSync(root, dir, {
     recursive: true,
     filter: (src) => !SKIP.has(src.split(/[\\/]/).pop()),
@@ -270,14 +288,14 @@ for (const c of CASES) {
     rows.push({ ok: false, name: c.name, note: '注入失败：' + String(e.message).slice(0, 120) });
     console.error(`[selftest] FAIL  ${c.name}：${String(e.message).slice(0, 200)}`);
   } finally {
-    if (dir) rmSync(dir, { recursive: true, force: true });
+    if (dir) removeTemp(dir);
   }
 }
 
 // ---------------------------------------------------------------- 基线
 const baseDir = copyRepo();
 const baseline = run(baseDir);
-rmSync(baseDir, { recursive: true, force: true });
+removeTemp(baseDir);
 const baselineOk = baseline.status === 0;
 if (!baselineOk) {
   failed++;

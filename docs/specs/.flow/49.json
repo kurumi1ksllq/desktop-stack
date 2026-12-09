@@ -1,0 +1,51 @@
+{
+  "issue": 49,
+  "pr": 50,
+  "title": "release-check.selftest.mjs 在 fixture 中途抛异常时泄漏 %TEMP%/glass-release-*，且静默通过",
+  "tier": "trivial",
+  "tierReason": "只改脚本的清理结构 + 新增一个验收脚本；不涉及产品行为，不需要渲染取证。",
+  "branch": "issue-49-selftest-temp-cleanup",
+  "createdAt": "2026-12-10T03:45:00+08:00",
+  "urls": {
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/50"
+  },
+  "stages": [
+    { "id": "intent", "status": "done", "note": "用户「修」。范围就是上一轮收尾时发现的那条泄漏路径。" },
+    { "id": "issue", "status": "done", "note": "issues/49，含复刻证据。" },
+    { "id": "branch", "status": "done", "note": "issue-49-selftest-temp-cleanup，从 main e68958d 切出。" },
+    { "id": "tdd", "status": "done", "note": "先写判据（崩溃路径必须不残留）并确认红灯，再改清理结构；用 A/B 对照证明判据不是恒真。" },
+    { "id": "pr", "status": "done", "note": "pull/50 已开，base main。" },
+    { "id": "ci", "status": "done", "note": "verify(22)/(24)=pass、render=pass（run 48392701672）；verify job 第 7 步跑过 release-check.selftest.check。" },
+    { "id": "review", "status": "done", "note": "效果轴：3 条判据含对照组，本地与 CI 都跑过；文档轴：README §10 1e、package.json 的 selftest:cleanup、flow 记录已对齐。" },
+    { "id": "merge", "status": "pending", "note": "等用户口令。" }
+  ],
+  "scope": [
+    "scripts/release-check.selftest.mjs: 目录建出来先登记 tempDirs；fixture 拆成「建目录 / 填内容」两步",
+    "scripts/release-check.selftest.mjs: process.on('exit' | 'SIGINT' | 'SIGTERM') 兜底，先按登记表删、再按 glass-release- 前缀扫",
+    "scripts/verify.selftest.mjs: 同样加前缀兜底（#45 第 15 条只修了正常路径）",
+    "新增 scripts/release-check.selftest.check.mjs: 3 条判据，含「去掉 exit 钩子必须残留」的对照组",
+    ".github/workflows/verify.yml: verify job 加这一步",
+    "README.md §10: 新增 1e 小节；package.json: 新增 selftest:cleanup"
+  ],
+  "changes": [
+    {
+      "at": "review",
+      "what": "exit 钩子从「只按登记表删」改成「登记表 + 前缀扫描」",
+      "reason": "实测发现：进程死在「目录已建好、登记那一行还没跑到」之间时，登记表里没有它；db 溢出后 exit 时 tempDirs.size 是 0，而磁盘上还留着目录。前缀扫描覆盖这条路径。"
+    },
+    {
+      "at": "review",
+      "what": "崩溃验收改用 --input-type=module -e 提供脚本，不再对被测文件做文本替换",
+      "reason": "三个脚本曾被 PowerShell 写成 CRLF，导致按行匹配的注入锚点失效。调试时被它骗过一轮（「注入没生效」其实是锚点没匹配上）。顺带把三个脚本统一为 LF。"
+    }
+  ],
+  "verification": {
+    "local": "verify OK（29 规则）/ verify.selftest 32 用例 / release-selftest 8 场景 / cleanup-check 3 判据 / pack-check OK；跑完 %TEMP%/glass-* = 0",
+    "ci": "verify(22)=pass、verify(24)=pass、render=pass（run 48392701672）",
+    "redProof": "对照组移除 exit 钩子后必须残留；CI 日志实测「前 0 / 后 1」",
+    "notVerified": [
+      "SIGTERM 分支只写了，没有真的发信号验证",
+      "只在 Windows + Node v26.13.0 实跑；Linux 由 CI 覆盖"
+    ]
+  }
+}

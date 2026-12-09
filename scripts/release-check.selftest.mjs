@@ -16,7 +16,7 @@
  *
  * 仓库本身不会被改动。
  */
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -24,13 +24,76 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const root = resolve(import.meta.dirname, '..');
 const script = join(root, 'scripts', 'release-check.mjs');
 
+/** 临时目录前缀；本脚本结束时应当一个都不剩（issue #49） */
+const TMP_PREFIX = 'glass-release-';
+const countStray = () =>
+  readdirSync(tmpdir()).filter((n) => n.startsWith(TMP_PREFIX)).length;
+
+/**
+ * 临时目录登记表：每个建出来的目录都记在这里，正常路径由 finally 逐个删。
+ * 它只是「偏好名单」，不是唯一手段 —— 见下面的 exit 钩子。
+ */
+const tempDirs = new Set();
+
+function removeTemp(dir) {
+  tempDirs.delete(dir);
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // 删不掉也不能把原始异常盖掉；exit 钩子还会再试一次
+  }
+}
+
+let cleaned = false;
+function cleanupAll() {
+  if (cleaned) return;
+  cleaned = true;
+  // 先按登记表删，再按前缀扫一遍兜底。
+  //
+  // 为什么不能只靠登记表（issue #49）：如果进程死在「目录已建好、还没登记」之间
+  // （mkdtempSync 之后那一行还没跑到就抛），登记表里根本没有它，最后的断言也就查不到 ——
+  // 实测过一次：db 溢出之后 exit 钩子看到 tempDirs.size 是 0，而磁盘上留着一个空目录。
+  // 按前缀扫能覆盖这条路径，代价是会把别的进程残留的同名目录也一起清掉，
+  // 这些目录都是本脚本独有的前缀，没有第二个进程会建。
+  for (const dir of [...tempDirs]) removeTemp(dir);
+  try {
+    for (const name of readdirSync(tmpdir())) {
+      if (!name.startsWith(TMP_PREFIX)) continue;
+      try { rmSync(join(tmpdir(), name), { recursive: true, force: true }); } catch {}
+    }
+  } catch {
+    // tmpdir 读不到就算了，不掩盖原始失败
+  }
+}
+
+// 正常结束、被 Ctrl+C、被 kill、以及未捕获异常，都要清干净
+process.on('exit', cleanupAll);
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    cleanupAll();
+    process.exit(130);
+  });
+}
+
 const gitIn = (dir) => (args) =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
     { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-/** 造一个干净的小仓库：main 分支、一次提交、可选 tag */
+/**
+ * 造一个干净的小仓库：main 分支、一次提交、可选 tag。
+ * 返回的是 `{ dir }` 而不是裸字符串 —— 目录一旦建出来就立刻交给调用方，
+ * 这样调用方的 finally 永远拿得到它（issue #49：以前建完立刻抛，目录就漏了）。
+ */
+/**
+ * 造一个干净的小仓库：main 分支、一次提交、可选 tag。
+ *
+ * 顺序很关键（issue #49）：目录建出来之后**第一件事**就是登记进 tempDirs，
+ * 再去做 git 操作。以前是「建完就干等」，一旦 git init 抛了，
+ * 调用方拿不到 dir，finally 里的 if (dir) 是假，目录就漏了。
+ */
 function fixture({ version = '1.0.0', tag = false, extraCommit = false, tagName = null } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'glass-release-'));
+  const dir = mkdtempSync(join(tmpdir(), TMP_PREFIX));
+  tempDirs.add(dir);
   const git = gitIn(dir);
   git(['init', '-q']);
   git(['checkout', '-q', '-b', 'main']);
@@ -105,6 +168,9 @@ const CASES = [
 let failed = 0;
 const rows = [];
 
+// 跑之前先数一份：还有没有别的进程留下的同名目录，最后的断言要扣掉它（issue #49）
+const strayBefore = countStray();
+
 for (const c of CASES) {
   let dir = null;
   try {
@@ -119,11 +185,11 @@ for (const c of CASES) {
       console.error(out(r).split('\n').slice(0, 12).join('\n'));
     }
   } catch (e) {
-    failed++;
     rows.push({ name: c.name, ok: false, exit: null });
     console.error(`[release-selftest] FAIL  ${c.name}：造场景就失败了 —— ${String(e.message).slice(0, 200)}`);
+    failed++;
   } finally {
-    if (dir) rmSync(dir, { recursive: true, force: true });
+    if (dir) removeTemp(dir);
   }
 }
 
@@ -133,8 +199,22 @@ const repoRun = spawnSync(process.execPath, [script], { encoding: 'utf8', cwd: r
 const repoRuns = /\[release\]/.test(out(repoRun));
 const repoVerdict = repoRun.status === 0 ? '可以发布' : `${(out(repoRun).match(/\[release\] (\d+) 处问题/) || [])[1] ?? '?'} 处问题`;
 
+// 临时目录：跑完一个都不能多（issue #49）
+// 这条用例存在的意义就是抓住「fixture 中途抛异常时 finally 里的 if (dir) 是假」那个路径 ——
+// 症状是造场景的用例已经 FAIL 了，但泄漏本身没人注意到。
+const strayAfter = countStray();
+const leakedCount = strayAfter - strayBefore;
+const noLeak = leakedCount <= 0;
+rows.push({ name: '临时目录不泄漏', ok: noLeak, exit: null });
+if (!noLeak) {
+  failed++;
+  console.error(`[release-selftest] FAIL  临时目录不泄漏：本次新增了 ${leakedCount} 个 ${TMP_PREFIX}* 在 ${tmpdir()}`);
+  console.error(`  跑之前 ${strayBefore} 个，跑之后 ${strayAfter} 个`);
+}
+
 console.log('[release-selftest] 用例：');
 for (const r of rows) console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.name}`);
+if (noLeak) console.log(`  临时目录：跑之前 ${strayBefore} 个，跑之后 ${strayAfter} 个`);
 console.log(`[release-selftest] 本仓库现状：${repoRuns ? '脚本可运行' : '脚本没跑起来'}（当前判定：${repoVerdict}）`);
 if (!repoRuns) {
   console.error(out(repoRun).split('\n').slice(0, 12).join('\n'));
