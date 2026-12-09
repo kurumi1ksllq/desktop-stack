@@ -161,7 +161,7 @@ box-shadow:
 
 | 变量 | 亮色默认 | 暗色默认 | 作用 |
 |---|---|---|---|
-| `--glass-w` / `--glass-h` | 100px / 100px | 同 | 尺寸 |
+| `--glass-w` / `--glass-h` | 100px / 100px | 同 | 尺寸（`.glass` 是 `border-box`，这两个值就是真实外框） |
 | `--glass-r` | 9999px | 同 | 圆角（9999 = 胶囊） |
 | `--glass-taper` | 25% | 同 | 对角高光长度，越小越长 |
 | `--glass-tint` | `rgba(255,255,255,.04)` | `.06` | 玻璃乳白度 |
@@ -172,14 +172,43 @@ box-shadow:
 | `--glass-blur` | 2px | 同 | 背景模糊（2px 最能看出折射） |
 | `--glass-brightness` | 0.9 | 同 | 整体压暗 |
 | `--glass-contrast` | 3 | 同 | 父层对比度（越小越磨砂，越大越"液态"） |
+| `--glass-edge` | `rgba(51,51,51,.08)` | 同 | 外描边 |
+| `--glass-rim-inner` | `rgba(0,0,0,.9)` | 同 | `::before` 内圈暗边（暗色下几乎不可见，设计使然） |
+| `--glass-sheen` | `rgba(255,255,255,.8)` | 同 | `::after` 的 45° 高光 |
+| `--glass-ring-color` | `rgba(255,255,255,.2)` | 同 | `.glass-ring` 细描边 |
+| `--glass-icon-shadow` | `rgba(102,102,102,.2)` | 同 | 图标投影 |
+| `--glass-text-shadow` | `rgba(102,102,102,.15)` | 同 | 文字投影 |
 | `--glass-text` | `#3e3e3e` | `#f5f5f5` | 玻璃内主要文字 |
-| `--glass-text-muted` | `#6b6b6b` | `#c8c8c8` | 玻璃内次要文字 |
+| `--glass-text-muted` | `#7f7f7f` | `#969696` | 玻璃内次要文字 |
 | `--glass-focus-ring` | `#3e3e3e` | `#f5f5f5` | 键盘焦点环 |
 | `--glass-contrast-border` | `rgba(0,0,0,.4)` | `rgba(255,255,255,.55)` | 高对比模式下的描边 |
 | `--glass-contrast-rim` | `rgba(0,0,0,.6)` | `rgba(255,255,255,.9)` | 高对比模式下的内描边 |
 | `--glass-contrast-outer` | `rgba(0,0,0,.35)` | `rgba(0,0,0,.6)` | 高对比模式下的外投影 |
 
 > **文字色必须走这两个变量。** `.glass` 上的 `filter: brightness()` 会连文字一起压暗，写死一个中性灰，切到暗色主题就会变成"字和底一样黑"。
+
+### 文字色为什么是这两个值（issue #28）
+
+父层 `contrast()` 会把文字色**重新映射**，公式是：
+
+```
+c' = clamp(contrast × brightness × c − 0.5 × contrast + 0.5, 0, 1)
+```
+
+代默认值（contrast 3 / brightness 0.9）就是 `c' = clamp(2.7c − 1, 0, 1)`。所以：
+
+| 源色 c | 渲染结果 c' | 含义 |
+|---|---|---|
+| ≤ 0.37 | 0 | 纯黑（再深也没区别） |
+| 0.37 ~ 0.74 | 0.0 ~ 1.0 | 唯一一段渐变 |
+| ≥ 0.74 | 1 | 纯白（再亮也没区别） |
+
+表里那两个值就是照这条算的：主文字取端点，次要文字取 `#969696`（暗色，渲染后 ≈ `#868686`，对底 6.4:1）
+/ `#7f7f7f`（亮色，渲染后 ≈ `#6b6b6b`，对底 5.1:1）。两档之间差 ≈ 3:1，既分得开又都够读。
+
+> **这条把品牌色的路堵死了一半**：任何强调色放进 `.glass-stage` 都会被夹向端点。
+> 想在玻璃里用品牌色，只能把它放在 `.glass-stage` 之外，或者调小 `--glass-contrast`（代价是折射感变弱）。
+> `check-render.mjs` 会实测次要文字对底色的对比度，低于 4.5:1 直接红。
 
 自定义尺寸（`glass--nav` 只是**示例里的类名**，样式只提供 `icon` / `pill` / `card` / `chip` 四个预设；自定义时**必须同时写上 `.glass`**）：
 
@@ -198,7 +227,7 @@ box-shadow:
 
 ---
 
-## 5. 五个会咬人的坑
+## 5. 七个会咬人的坑
 
 ### 坑 1：背景是纯色 → 玻璃变成灰方块
 
@@ -213,9 +242,30 @@ box-shadow:
 .glass-stage { filter: contrast(3); }  /* ✅ 父层 */
 ```
 
-### 坑 3：`backdrop-filter` 被祖先的 `filter` / `transform` 破坏
+### 坑 3：`filter` 会改变包含块 —— 里面的 `position: fixed` 失效
 
-祖先有 `filter`、`transform`、`opacity < 1` 时，`backdrop-filter` 可能失效。本方案把 `contrast()` 放在**直接父层**，`.glass` 自己是那个滤镜的"内容"，所以不受影响。
+`filter` 值非 `none` 时，元素会成为**绝对/固定定位后代的包含块**（Filter Effects 规范明文）。
+`.glass-stage` 上有 `filter: contrast(3)`，`.glass` 上有 `filter: brightness(.9)`，两层都会触发：
+
+```html
+<div class="glass-stage">
+  <div class="glass glass--card">
+    <div style="position:fixed;inset:0">你以为的全屏遮罩</div>
+    <!-- 实际相对 .glass 定位，而 .glass 只有 320×180 → 遮罩只盖住卡片 -->
+  </div>
+</div>
+```
+
+实测（Edge 158）：`.glass-stage` 里一个 `position:fixed; left:0; top:0` 的元素，
+`getBoundingClientRect()` 是 `(482, 228)` —— 相对 stage，不是视口。
+`check-render.mjs` 有一条断言锁着这个行为：哪天它变了，说明文档该改。
+
+**怎么办**：把浮层（下拉、toast、遮罩）渲染到 `.glass-stage` **之外**，
+用 portal / 顶层容器，不要塞在玻璃里。
+
+顺带说清另一件事：祖先有 `filter`、`transform`、`opacity < 1` 时 `backdrop-filter`
+**可能**失效，那是另一回事。本方案把 `contrast()` 放在**直接父层**，
+`.glass` 自己是那个滤镜的"内容"，所以 `backdrop-filter` 仍然工作。
 
 ### 坑 4：`::before` / `::after` 没设 `pointer-events: none`
 
@@ -232,18 +282,45 @@ box-shadow:
 }
 ```
 
+### 坑 6：玻璃是**固定尺寸**的盒子，内容超出会被静默裁掉
+
+`.glass` 同时有固定 `height` 和 `overflow: hidden`。内容多了不会换行撑开、不会出省略号、
+也不会出滚动条 —— 上下两端直接被切（`align-items: center` 让溢出从中间往两边走）。
+
+```html
+<div class="glass glass--card">…内容比 180px 高…</div>
+<!-- scrollHeight 230 / clientHeight 180：多出来的 50px 无声消失 -->
+```
+
+`chip`（96×36）更极端，三个中文就满。**要装不定长的内容，别用预设高度**：
+
+```css
+.glass--panel { --glass-w: 320px; --glass-h: auto; min-height: 120px; }
+```
+
+（`--glass-h: auto` 之后 `::before` 的 `calc(var(--glass-h) - 16px)` 会失效，
+需要自己给一条 `::before { inset: 8px; width: auto; height: auto; top: 8px; }`。）
+
+### 坑 7：玻璃仍然会参与宿主的层叠
+
+`.glass` 上**没有** `z-index`（早期版本写了 `z-index: 500`，会把宿主的
+下拉/toast 全压住 —— issue #30），但它有 `isolation: isolate`，
+内部装饰层的 `z-index` 不会外溢。反过来说：**玻璃内部元素的层级是封闭的**，
+别指望用 `.glass` 里的 `z-index: 9999` 去盖住玻璃外面的东西。
+
 ---
 
 ## 6. 无障碍
 
 | 项 | 做法 |
 |---|---|
-| 键盘可达 | 交互元素（按钮/链接）才进 tab 顺序：加 `tabindex="0"` + `role="button"`，或直接用 `<button class="glass">` |
+| 键盘可达 | **只用原生 `<button class="glass">`**。`div` + `role="button"` + `tabindex="0"` 只改可访问性树，Enter/Space 不会触发任何东西 —— 那是 WCAG 2.1.1 失败（issue #32）。`.glass` 已经带了 `appearance/font/margin/padding` 复位，换成 button 观感不变 |
 | 非交互玻璃 | 卡片、面板这类不是控件的，**不要**加 `tabindex` —— 否则键盘用户会 Tab 到一个什么都做不了的焦点上。用 `role="group"` + `aria-labelledby` 给它一个名称即可（示例页的 card 就是这样） |
 | 焦点环 | `outline: 2px solid var(--glass-focus-ring)` —— 亮色 `#3e3e3e` / 暗色 `#f5f5f5`。**别写死颜色**：`#3e3e3e` 在暗色背景上只有 1.75:1，远低于 WCAG 2.2 要求的 3:1 |
 | 减少动效 | `@media (prefers-reduced-motion: reduce)` 已内置 |
 | 高对比模式 | `@media (prefers-contrast: more)` 已内置；换成硬边描边、**丢掉玻璃厚度**（有意取舍）。描边色走 `--glass-contrast-*` 变量 —— 早期写死黑色时，暗色下边界对比度只有 1.07:1，比不开还差 |
-| 文字对比度 | 亮色用 `#3e3e3e`，暗色用 `#f5f5f5`；不要用半透明灰 |
+| 文字对比度 | 走 `--glass-text` / `--glass-text-muted`，且必须按 §4 的公式算过再填 —— 直接写 `#c8c8c8` 这类"看着够亮"的灰，被 `contrast(3)` 夹完会掉到 1.4:1 |
+| 指针光标 | `cursor: pointer` 与 `:active` 缩放只作用于 `button` / `a` / `[role="button"]` / `[tabindex]`。卡片是 `role="group"`，不该给"可点"的假承诺（issue #35） |
 | 触控区域 | 最小 44×44px；`chip` 预设 96×36 只适合装饰 |
 | 文字溢出 | `.glass` 已设 `overflow: hidden`；直接子元素单行省略号，**嵌套内容复位换行**（`white-space` 是继承属性，不复位的话内层块级元素会被祖先 `overflow` 硬切、没有省略号） |
 | 图标语义 | 装饰 SVG 加 `aria-hidden="true"`，功能按钮加 `aria-label` |

@@ -1,0 +1,85 @@
+{
+  "issue": 28,
+  "pr": 47,
+  "title": "contrast(3) 把文字颜色夹到端点：暗色下主/次文字同色，品牌色不可用",
+  "tier": "standard",
+  "tierReason": "CSS 视觉行为改动 + 渲染断言 + 预览图重拍，需要真浏览器取证才能收口。",
+  "branch": "issue-28-36-css",
+  "createdAt": "2026-12-10T09:55:00+08:00",
+  "stackNote": "叠在 PR #46（issue-27-43-release-and-gates）上；#46 合入后本分支 rebase 到 main。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；第二批是 CSS 实现层。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/28。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-28-36-css，从 issue-27-43-release-and-gates 8df3122 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "done",
+      "note": "先加 check-render 断言与 verify 规则，再改 CSS；改完用真浏览器取证。"
+    },
+    {
+      "id": "pr",
+      "status": "done",
+      "note": "pull/47 已开（base 为 PR #46 的分支）。"
+    },
+    {
+      "id": "ci",
+      "status": "done",
+      "note": "verify(22)=pass、verify(24)=pass、render=pass（run 48367797444）"
+    },
+    {
+      "id": "review",
+      "status": "done",
+      "note": "效果轴：check-render 14 条断言 + 肉眼核对亮/暗两版截图；文档轴：README 参数表/公式/坑/无障碍表逐条核对。"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "styles/liquid-glass.css: 按 c' = clamp(contrast×brightness×c − 0.5×contrast + 0.5, 0, 1) 重算 --glass-text-muted（亮 #7f7f7f / 暗 #969696）",
+    "README.md §4: 加「文字色为什么是这两个值」整段，给出公式与分段表",
+    "scripts/lib/render.mjs: PROBE 增加 textSurvived（按公式算出的渲染值）与 subBox",
+    "scripts/check-render.mjs: 断言 11（两档差 ≥ 0.15）+ 断言 14（截图实测 .sub 对底色 ≥ 4.5:1）"
+  ],
+  "changes": [
+    {
+      "at": "review",
+      "what": "第一版把 #6f6f6f 直接代进公式，当成 sRGB 通道值用",
+      "reason": "公式吃的是 sRGB 通道值不是相对亮度；#6f6f6f 渲染后是 #2d2d2d，在暗色玻璃上只剩 1.37:1 —— 截图一眼就看得见几乎不可读。改成按公式重算 + 截图分位数取样验证。"
+    },
+    {
+      "at": "review",
+      "what": "截图断言从「取区域最大亮度」改成「取 p05/p95 分位数」",
+      "reason": "一条文字带里 ~20% 是笔画，最大亮度会被玻璃高光污染：实测文字亮度只有 0.026 的图上，max 能读到 0.216 —— 第一版断言就是这样放过了那个几乎看不见的颜色。"
+    }
+  ],
+  "mutedChosenBy": "字面 sRGB 通道值 >= 0.37 是 clamp 的边界；#7f7f7f=0.498 → k=0.347，#969696=0.588 → k=0.588",
+  "verification": {
+    "notVerified": [
+      "Safari / Firefox 观感",
+      "200% 高 DPI"
+    ],
+    "verify": "PASS（29 条规则）",
+    "verifySelftest": "PASS（29 条规则全部有用例，32 个注入用例）",
+    "renderLocal": "PASS（Edge 158 / Windows x64；指纹 0.0000；.sub 对比度 5.56:1）",
+    "renderCi": "verify(22)=pass、verify(24)=pass、render=pass（run 48367797444）",
+    "calibration": "次要文字对比度：Windows 12px 5.56:1 / linux 12px 3.95:1 / Windows 20px 与 linux 同量级 —— p95 受字形覆盖率影响，阈值定 3.5:1，坏颜色是 1.37:1。"
+  },
+  "urls": {
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/47"
+  }
+}

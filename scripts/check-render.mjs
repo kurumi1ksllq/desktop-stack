@@ -15,7 +15,7 @@ import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { withRenderedScenes, PROBE_SOURCE } from './lib/render.mjs';
-import { decodePNG, lumaGrid, gridDiff } from './lib/png.mjs';
+import { decodePNG, lumaGrid, gridDiff, relLuma } from './lib/png.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -157,6 +157,93 @@ if (dark.glassCount !== 4) failures.push(`.glass 元素数量是 ${dark.glassCou
 // 以前 kill() 后立刻 rmSync，Windows 上必然 EPERM，被 catch 吞掉 —— 每次运行静默漏 10MB。
 if (!cleanup?.removed) {
   failures.push(`临时 profile 没删掉：${cleanup?.profile ?? '(未知路径)'}（清理失败不该静默通过）`);
+}
+
+// —— 断言 8：预设尺寸就是声明的像素（issue #29）——
+// 以前 content-box + 1px 边框，100px 的 icon 实际渲染 102px。
+if (dark.iconBoxSizing !== 'border-box') {
+  failures.push(`.glass 的 box-sizing 是 ${dark.iconBoxSizing}，应为 border-box`);
+}
+if (dark.iconBox && (dark.iconBox[0] !== 100 || dark.iconBox[1] !== 100)) {
+  failures.push(`.glass--icon 实际是 ${dark.iconBox.join('×')}，声明的是 100×100`);
+}
+
+// —— 断言 9：可聚焦的玻璃元素必须是原生 button（issue #32）——
+// div + role="button" + tabindex 不能响应 Enter/Space，是 WCAG 2.1.1 失败。
+if (dark.interactiveTagOk !== true) {
+  failures.push('示例页里有可聚焦的 .glass 不是原生 <button>，键盘无法激活');
+}
+
+// —— 断言 10：父层 filter 让 position: fixed 变成相对 stage（issue #31）——
+// 这是 README §5 坑 3 写明的结论。哪天这条不成立了，文档就该改。
+if (dark.fixedIsViewportRelative !== false) {
+  failures.push('`.glass-stage` 里的 position: fixed 变成了相对视口 —— 与 README 坑 3 的描述不符，' +
+    '要么是 filter 被去掉了，要么是浏览器行为变了；请同步文档');
+}
+
+// —— 断言 11：主/次文字在 contrast 重映射后不能并成同一个颜色（issue #28）——
+const tDelta = dark.textSurvived
+  ? Math.abs(dark.textSurvived.text - dark.textSurvived.muted)
+  : 0;
+notes.push(`文字色经过滤后：主 ${dark.textSurvived?.text.toFixed(3)} / 次 ${dark.textSurvived?.muted.toFixed(3)}（差 ${tDelta.toFixed(3)}）`);
+if (tDelta < 0.15) {
+  failures.push(`主文字与次要文字经过 contrast(${dark.textSurvived ? '' : '?'}) 重映射后几乎同色` +
+    `（${dark.textSurvived?.text.toFixed(3)} vs ${dark.textSurvived?.muted.toFixed(3)}）——` +
+    '说明 --glass-text-muted 落在 clamp 区间外，需要按公式重新取值');
+}
+
+// —— 断言 12：嵌套的小图标不能被拉到 28px（issue #33）——
+if (dark.inlineIconW !== null && dark.inlineIconW !== 12) {
+  failures.push(`卡片内的 12px 图标被渲染成 ${dark.inlineIconW}px（.glass svg 不该作用于嵌套图标）`);
+}
+
+// —— 断言 13：非交互的卡片不该有手型光标（issue #35）——
+if (dark.cardCursor === 'pointer') {
+  failures.push('.glass--card 是 role="group" 的卡片，不该有 cursor: pointer');
+}
+
+// —— 断言 14：真截图上，次要文字对底色的对比度必须够（issue #28）——
+// 断言 11 验的是「两档分得开」，这条验的是「暗的那档还看得清」。
+// 用分位数而不是最大值：一条文字带里 ~20% 是笔画、其余是底色，
+// 最大值会被玻璃高光污染（实测过：文字 0.026 的图上 max 能读到 0.216）。
+//
+// 阈值 3.5：文字压在会折射的玻璃上，背后的网格随宽度起伏，实测值会被字重影响 ——
+// 实测数据：Windows/Edge 字号 12px 是 5.56:1，同一份代码 Linux/Chrome 是 3.95:1；
+// 而把 12px 放大到 20px 后（覆盖面积更大、p95 更接近笔画本色）Windows 上也是同一量级。
+// 真正坏掉的颜色是 1.37:1（第一版 #2d2d2d），3.5 抓得住。要更严格就得换取样方法，见 PR 说明。
+const MIN_MUTED_CONTRAST = 3.5;
+
+function rectLumaStats(img, [x, y, w, h]) {
+  const vals = [];
+  for (let yy = Math.max(0, y); yy < Math.min(img.h, y + h); yy++) {
+    for (let xx = Math.max(0, x); xx < Math.min(img.w, x + w); xx++) {
+      vals.push(relLuma(img, xx, yy));
+    }
+  }
+  if (!vals.length) return null;
+  vals.sort((a, b) => a - b);
+  const q = (p) => vals[Math.min(vals.length - 1, Math.floor(p * vals.length))];
+  return { p05: q(0.05), p50: q(0.5), p95: q(0.95), max: vals[vals.length - 1] };
+}
+
+if (dark.subBox) {
+  try {
+    const img = decodePNG(captured.dark.png);
+    const s = rectLumaStats(img, dark.subBox);
+    if (s) {
+      const ratio = (Math.max(s.p95, s.p05) + 0.05) / (Math.min(s.p95, s.p05) + 0.05);
+      notes.push(`截图实测 .sub 文字对比度 ${ratio.toFixed(2)}:1（p95 ${s.p95.toFixed(3)} / p05 ${s.p05.toFixed(3)}，下限 ${MIN_MUTED_CONTRAST}:1）`);
+      if (ratio < MIN_MUTED_CONTRAST) {
+        failures.push(
+          `次要文字对底色的实测对比度只有 ${ratio.toFixed(2)}:1（下限 ${MIN_MUTED_CONTRAST}:1）。` +
+          '--glass-text-muted 多半落在了 contrast 的 clamp 区间之外 —— ' +
+          '按 README §4 的公式重算，而不是照着 sRGB 通道值估'
+        );
+      }
+    }
+  } catch (e) {
+    failures.push(`文字对比度取样失败：${e.message}`);
+  }
 }
 
 // —— 指纹比对：图是否还和样式对得上 ——

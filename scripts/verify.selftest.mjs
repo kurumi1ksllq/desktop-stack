@@ -124,9 +124,14 @@ const CASES = [
 
   { rule: 'drop-shadow-follows-height', name: 'drop-shadow 写死像素', expect: '写死的 px 偏移',
     marker: '25px',
-    apply: (d) => write(d, CSS, read(d, CSS)
-      .replaceAll('calc(var(--h) * 0.08)', '25px')
-      .replaceAll('calc(var(--h) * 0.025)', '3px')) },
+    apply: (d) => {
+      const before = read(d, CSS);
+      const after = before
+        .replaceAll('calc(var(--glass-h) * 0.08)', '25px')
+        .replaceAll('calc(var(--glass-h) * 0.025)', '3px');
+      if (after === before) throw new Error('drop-shadow 的注入锚点找不到（变量名改过了？）');
+      write(d, CSS, after);
+    } },
 
   { rule: 'nested-white-space-reset', name: '缺 white-space: normal 复位', expect: '缺少 white-space: normal',
     marker: null,
@@ -188,6 +193,14 @@ const CASES = [
   { rule: 'readme-single-electron-version', name: 'README 出现两个 Electron 版本号（issue #44）',
     expect: '个不同的 Electron 版本', marker: 'Electron 45.3.9',
     apply: (d) => append(d, README, '\n> 也在 Electron 45.3.9 里跑过。\n') },
+
+  { rule: 'glass-box-sizing', name: '.glass 缺 box-sizing: border-box（issue #29）',
+    expect: '缺少 box-sizing', marker: null,
+    apply: (d) => patch(d, CSS, '  box-sizing: border-box;\n', '') },
+
+  { rule: 'no-bare-var-aliases', name: '定义了裸别名 --w（issue #34）',
+    expect: '定义了裸别名 --w', marker: '--w:',
+    apply: (d) => append(d, CSS, '\n.glass-x { --w: 100px; }\n') },
 ];
 
 // ---------------------------------------------------------------- 规则覆盖率

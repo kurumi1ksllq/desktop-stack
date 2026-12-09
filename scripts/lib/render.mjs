@@ -227,7 +227,44 @@ window.__probe = () => {
   const hint = card && card.querySelector('.hint');
   const pill = document.querySelector('.glass--pill');
   const pillSpan = pill && pill.querySelector('span');
+  const icon = document.querySelector('.glass--icon');
+  const title = card && card.querySelector('.title');
+  const sub = card && card.querySelector('.sub');
+  const inlineIcon = card && card.querySelector('.inline-icon');
   const rect = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+  const box = (el) => { const b = el.getBoundingClientRect();
+    return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+
+  // —— issue #31：父层 filter 会把 position: fixed 变成「相对 stage 定位」——
+  // 这里现场造一个 fixed 元素量一下，用来锁住 README 里写的那条结论。
+  const stage = document.querySelector('.glass-stage');
+  let fixedIsViewportRelative = null;
+  if (stage) {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;visibility:hidden';
+    stage.appendChild(probe);
+    const b = probe.getBoundingClientRect();
+    fixedIsViewportRelative = Math.abs(b.left) < 1 && Math.abs(b.top) < 1;
+    probe.remove();
+  }
+
+  // —— issue #28：父层 contrast 会把文字色夹向端点 ——
+  // 按 c' = clamp(contrast*(brightness*c) - 0.5*contrast + 0.5, 0, 1) 算一遍，
+  // 看主/次文字渲染后还分不分得开。
+  const hex = (s) => {
+    const t = String(s).trim().replace('#', '');
+    const n = t.length === 3 ? t.split('').map((c) => c + c).join('') : t;
+    return [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255);
+  };
+  const contrast = parseFloat(root.getPropertyValue('--glass-contrast')) || 3;
+  const bright = parseFloat(root.getPropertyValue('--glass-brightness')) || 0.9;
+  const survive = (v) => {
+    const c = hex(v)[0];
+    return Math.min(1, Math.max(0, contrast * (bright * c) - 0.5 * contrast + 0.5));
+  };
+  const tText = root.getPropertyValue('--glass-text');
+  const tMuted = root.getPropertyValue('--glass-text-muted');
+
   return {
     dark: matchMedia('(prefers-color-scheme: dark)').matches,
     contrastMore: matchMedia('(prefers-contrast: more)').matches,
@@ -238,13 +275,25 @@ window.__probe = () => {
     chipFilter: chipSpan ? cs(chipSpan, 'filter') : null,
     pillFilter: pillSpan ? cs(pillSpan, 'filter') : null,
     chipBox: chip ? rect(chip) : null,
+    iconBox: icon ? rect(icon) : null,
+    iconBoxSizing: icon ? cs(icon, 'box-sizing') : null,
+    cardCursor: card ? cs(card, 'cursor') : null,
+    inlineIconW: inlineIcon ? Math.round(inlineIcon.getBoundingClientRect().width) : null,
+    fixedIsViewportRelative,
+    textSurvived: { text: survive(tText), muted: survive(tMuted) },
+    titleBox: title ? box(title) : null,
+    subBox: sub ? box(sub) : null,
+    // 可聚焦的玻璃元素必须都是原生 button（issue #32）
+    interactiveTagOk: Array.from(document.querySelectorAll('.glass'))
+      .filter((el) => el.tabIndex >= 0 || el.getAttribute('role') === 'button')
+      .every((el) => el.tagName === 'BUTTON'),
     chipTextGapBottom: chip && chipSpan ? Math.round(chip.getBoundingClientRect().bottom - chipSpan.getBoundingClientRect().bottom) : null,
     hintWhiteSpace: hint ? cs(hint, 'white-space') : null,
     hintScrollW: hint ? hint.scrollWidth : null,
     hintClientW: hint ? hint.clientWidth : null,
     glassCount: document.querySelectorAll('.glass').length,
     focusRing: (() => {
-      // pill 是 role=button + tabindex=0，用它在真实键盘路径上取焦点环颜色
+      // pill 现在是原生 button，用它在真实键盘路径上取焦点环颜色
       const btn = document.querySelector('.glass--pill');
       if (!btn) return null;
       btn.focus();
