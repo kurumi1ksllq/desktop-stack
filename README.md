@@ -510,7 +510,8 @@ DOM 尺寸与文字颜色写进 `.probe/probe.json`。实测输出（Electron 45
 }
 ```
 
-尺寸都比 CSS 里写的多 2px，因为 `.glass` 有 1px 边框（`box-sizing` 没改成 border-box）。
+尺寸就是 CSS 里写的 100/320/180/96 —— `.glass` 是 `box-sizing: border-box`，1px 边框算在尺寸里
+（issue #29 之前不是，那时会多出 2px；上面这份数字是修之前的实测记录）。
 
 **这个脚本只是可选的复核工具，不是使用前提。** 用这套样式本身不需要 Electron、不需要 Node。
 
@@ -519,9 +520,11 @@ DOM 尺寸与文字颜色写进 `.probe/probe.json`。实测输出（Electron 45
 ## 11. 未验证
 
 - **Safari / Firefox 观感**：`backdrop-filter` 都支持，但 `contrast()` 合成结果可能不同
+- **`forced-colors: active`**：只按规范写了退化规则（退回系统色方块），没有在 Windows 真机上验过
 - **200% 高 DPI 下的 1px 高光**：可能变成 2 物理像素，观感会变厚
 - **同屏 20+ 玻璃元素的帧率**：没测
 - **浅色玻璃 + 深色背景**：只验证了深色玻璃 + 浅色背景
+- **`--glass-h: auto` 的自适应盒子**：§5 坑 6 给了配方，但没有做成示例页用例，也没有进渲染门禁
 
 ---
 

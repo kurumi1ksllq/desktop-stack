@@ -45,8 +45,8 @@
     },
     {
       "id": "merge",
-      "status": "pending",
-      "note": "等用户「合并」口令。"
+      "status": "done",
+      "note": "用户点选「合并两个 PR」；PR #46 squash 合并为 19c0389。"
     }
   ],
   "scope": [
@@ -76,6 +76,7 @@
     "redProof": "把 release-check.mjs 换回修前版本跑新 selftest：7 条里红 5 条（标注 tag 假红、bump、rc 版本、detached HEAD、干净仓库）"
   },
   "urls": {
-    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/46"
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/46",
+    "mergeCommit": "https://github.com/kurumi1ksllq/desktop-stack/commit/19c0389084b21538accddc9fba2160ddad88b866"
   }
 }
