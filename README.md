@@ -7,6 +7,9 @@
 
 ![效果](preview/glass-demo.png)
 
+> 截图条件：Microsoft Edge 158 headless（Chromium 内核）/ Windows x64 / 1064×555 / 暗色主题 / 1× 缩放。
+> 这张图会随样式一起过期，重拍方式见 §10。
+
 ---
 
 ## 0. 一句话结论
@@ -15,8 +18,12 @@
 
 | 方案 | 效果 | 可靠性 | 依赖 |
 |---|---|---|---|
-| **纯 CSS**（本仓库 `styles/liquid-glass.css`） | ✅ 已截图确认，边缘弯折明显 | 高，CSS 原生 | **无** |
+| **纯 CSS**（本仓库 `styles/liquid-glass.css`） | ✅ 已截图确认，边缘明暗差明显 | 高，CSS 原生 | **无** |
 | SVG `feDisplacementMap`（旧 ui-kit 方案） | ❌ 实测四个参数变体全部无效，只有模糊没有弯折 | 低 | 需烘焙 1400×1400 贴图 |
+
+> **口径说明**：本方案**不做真实折射**。它只有各向同性的 `blur()` 和父层逐像素的 `contrast()`，
+> 数学上不产生任何位移；"液态"观感来自模糊边缘被对比度放大后形成的明暗过渡。
+> 真折射需要位移贴图，已实测不可用（见 §8）。
 
 ---
 
@@ -35,7 +42,7 @@ cd desktop-stack
 <link rel="stylesheet" href="node_modules/@kurumi1ksllq/desktop-stack/styles/liquid-glass.css">
 ```
 
-或者直接拷贝 `styles/liquid-glass.css` 这一个文件（**296 行，零依赖**）。
+或者直接拷贝 `styles/liquid-glass.css` 这一个文件（**单文件、零依赖**）。
 
 ---
 
@@ -77,7 +84,9 @@ cd desktop-stack
 .glass-stage { filter: contrast(3); }
 ```
 
-这是整个效果的"放大器"。`backdrop-filter: blur()` 单独用只会得到磨砂玻璃；加了对比度放大后，模糊边缘的明暗差被拉开，**看起来就像折射**。
+这是整个效果的"放大器"。`backdrop-filter: blur()` 单独用只会得到磨砂玻璃；加了对比度放大后，模糊边缘的明暗差被拉开，形成类似玻璃边缘的观感。
+
+**注意它不产生位移。** `blur()` 是各向同性的，`contrast()` 是逐像素的点运算，两者叠加只会改变明暗，不会像真折射那样把背景"掰弯"。所以别把这条路径当成折射用（真折射的尝试见 §8）。
 
 **必须包住所有玻璃元素**，不能放在 `.glass` 自己身上（会把高光一起放大，发脏）。
 
@@ -160,6 +169,9 @@ box-shadow:
 | `--glass-text` | `#3e3e3e` | `#f5f5f5` | 玻璃内主要文字 |
 | `--glass-text-muted` | `#6b6b6b` | `#c8c8c8` | 玻璃内次要文字 |
 | `--glass-focus-ring` | `#3e3e3e` | `#f5f5f5` | 键盘焦点环 |
+| `--glass-contrast-border` | `rgba(0,0,0,.4)` | `rgba(255,255,255,.55)` | 高对比模式下的描边 |
+| `--glass-contrast-rim` | `rgba(0,0,0,.6)` | `rgba(255,255,255,.9)` | 高对比模式下的内描边 |
+| `--glass-contrast-outer` | `rgba(0,0,0,.35)` | `rgba(0,0,0,.6)` | 高对比模式下的外投影 |
 
 > **文字色必须走这两个变量。** `.glass` 上的 `filter: brightness()` 会连文字一起压暗，写死一个中性灰，切到暗色主题就会变成"字和底一样黑"。
 
@@ -223,10 +235,10 @@ box-shadow:
 | 键盘可达 | 加 `tabindex="0"` + `role="button"`，或直接用 `<button class="glass">` |
 | 焦点环 | `outline: 2px solid var(--glass-focus-ring)` —— 亮色 `#3e3e3e` / 暗色 `#f5f5f5`。**别写死颜色**：`#3e3e3e` 在暗色背景上只有 1.75:1，远低于 WCAG 2.2 要求的 3:1 |
 | 减少动效 | `@media (prefers-reduced-motion: reduce)` 已内置 |
-| 高对比模式 | `@media (prefers-contrast: more)` 已内置；会换成硬边描边、**丢掉玻璃厚度**（有意取舍） |
+| 高对比模式 | `@media (prefers-contrast: more)` 已内置；换成硬边描边、**丢掉玻璃厚度**（有意取舍）。描边色走 `--glass-contrast-*` 变量 —— 早期写死黑色时，暗色下边界对比度只有 1.07:1，比不开还差 |
 | 文字对比度 | 亮色用 `#3e3e3e`，暗色用 `#f5f5f5`；不要用半透明灰 |
 | 触控区域 | 最小 44×44px；`chip` 预设 96×36 只适合装饰 |
-| 文字溢出 | `.glass` 已设 `overflow: hidden`，直接子元素单行省略号。`chip` 里放「已归档」这种三字中文刚好装下 |
+| 文字溢出 | `.glass` 已设 `overflow: hidden`；直接子元素单行省略号，**嵌套内容复位换行**（`white-space` 是继承属性，不复位的话内层块级元素会被祖先 `overflow` 硬切、没有省略号） |
 | 图标语义 | 装饰 SVG 加 `aria-hidden="true"`，功能按钮加 `aria-label` |
 
 ---
@@ -282,7 +294,7 @@ await win.webContents.capturePage({ x: 0, y: 0, width: W, height: H });  // ✅ 
 
 对照组的 2×2 手写图在独立 `<filter>` 里是**能出效果的**（见 `preview/refraction-vs-blur.png` 的 B 面板），说明 Chromium 支持 `backdrop-filter: url(#f)`，问题出在 ui-kit 生成的位移贴图内容或尺寸上。
 
-**结论**：这条路的调试成本远高于收益。纯 CSS 方案 296 行、零依赖、效果确定，用它。
+**结论**：这条路的调试成本远高于收益。纯 CSS 方案单文件、零依赖、效果确定，用它。
 
 ---
 
@@ -291,7 +303,7 @@ await win.webContents.capturePage({ x: 0, y: 0, width: W, height: H });  // ✅ 
 ```
 desktop-stack/
 ├── styles/
-│   └── liquid-glass.css      ← 核心：可直接抄的样式（296 行）
+│   └── liquid-glass.css      ← 核心：可直接抄的样式（单文件）
 ├── examples/
 │   └── glass-demo.html       ← 4 个预设的参考页，浏览器直接打开
 ├── preview/

@@ -66,6 +66,44 @@ if (existsSync(cssPath)) {
       failures.push(`styles/liquid-glass.css: 缺少 ${v}（文字色必须走变量，暗色下才看得清）`);
     }
   }
+
+  // —— 高对比模式必须走变量（issue #11）——
+  // 写死黑色描边时，暗色下边界对比度实测从 14.3:1 掉到 1.07:1：
+  // 用户打开「增强对比度」，边界反而消失。
+  const contrastBlock = code.match(/@media\s*\(prefers-contrast:\s*more\)\s*\{([\s\S]*?)\n\}/);
+  if (!contrastBlock) {
+    failures.push('styles/liquid-glass.css: 缺少 @media (prefers-contrast: more) 块');
+  } else if (/#[0-9a-f]{3,8}\b|rgba?\(/i.test(contrastBlock[1])) {
+    failures.push(
+      'styles/liquid-glass.css: prefers-contrast 块里出现写死的颜色，应改用 var(--glass-contrast-*)（暗色下否则不可见）'
+    );
+  }
+  for (const v of ['--glass-contrast-rim', '--glass-contrast-border']) {
+    if (!new RegExp(`${v}\\s*:`).test(code)) {
+      failures.push(`styles/liquid-glass.css: 缺少 ${v}（高对比模式在暗色主题下需要独立色）`);
+    }
+  }
+
+  // —— drop-shadow 偏移必须跟尺寸挂钩（issue #8）——
+  // 写死 25px 时：chip 只有 36px 高，阴影被 overflow:hidden 整段裁掉（空操作）；
+  // pill 100px 高时阴影可见，叠出「Get started 像两行」的幽灵。
+  const dropShadowLines = code.split('\n').filter((l) => l.includes('drop-shadow'));
+  for (const line of dropShadowLines) {
+    if (!/calc\(/.test(line) || !/var\(--h\)/.test(line)) {
+      failures.push(
+        `styles/liquid-glass.css: drop-shadow 偏移写死（${line.trim()}），应改为 calc(var(--h) * …) 跟随预设高度`
+      );
+    }
+  }
+
+  // —— 嵌套内容必须复位 white-space（issue #7）——
+  // .glass > div 设了 nowrap，它是继承属性，内层 div 会跟着 nowrap；
+  // 但 text-overflow 只对自身行内内容生效，于是内层文字被祖先 overflow 硬切、没有省略号。
+  if (!/white-space:\s*normal/.test(code)) {
+    failures.push(
+      'styles/liquid-glass.css: 缺少 white-space: normal 复位，嵌套结构会被祖先的 nowrap 硬切（无省略号）'
+    );
+  }
 }
 
 // 2. 示例页检查
@@ -85,7 +123,22 @@ if (existsSync(htmlPath)) {
   }
 }
 
-// 3. 预览图非空（仅源码仓库；npm 包里不带 preview/，跳过）
+// 3. README 不得写死 CSS 行数（issue #9）
+// 行数声明没有单一来源：PR #6 加了 21 行 CSS、同步了 README 三处、漏了 flow 记录，
+// 于是 README 的 296 与 docs/specs/.flow/1.json 的 275 并存。
+// 只要还允许写死数字，这类漂移就会重复发生 —— 直接禁掉。
+const readmePath = join(root, 'README.md');
+if (existsSync(readmePath)) {
+  const readme = readFileSync(readmePath, 'utf8');
+  const claims = readme.match(/\d+\s*行/g) || [];
+  if (claims.length) {
+    failures.push(
+      `README.md: ${claims.length} 处行数声明（${[...new Set(claims)].join(', ')}），行数没有单一来源，请删掉具体数字`
+    );
+  }
+}
+
+// 4. 预览图非空（仅源码仓库；npm 包里不带 preview/，跳过）
 const pngPath = join(root, 'preview/glass-demo.png');
 if (existsSync(pngPath)) {
   const size = readFileSync(pngPath).length;
