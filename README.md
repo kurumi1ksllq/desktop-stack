@@ -33,6 +33,36 @@
 
 ---
 
+## 0.5 这个仓库在「技术栈」里的位置
+
+**先说清一件事，免得误读：`ui-kit` 是这个仓库的前身，不是隔壁项目。**
+
+仓库原名 `ui-kit`，是一个 React 组件库（`LiquidGlass` 组件 + SVG `feDisplacementMap` 折射引擎 + 弹簧物理）。
+2026-12-08 起改成纯 CSS 技术栈仓库，旧 npm 包内容全部移除（详见文末「附：从旧 ui-kit 迁移」）。
+所以「ui-kit 的折射方案」和「本仓库的纯 CSS 方案」是**同一个项目的两个阶段**，不是两个可选方案 ——
+前者已被本文档 §8 实测否掉。
+
+**本项目要搭一个 Windows 桌面应用时，各层选型如下**（本仓库只负责其中「玻璃视觉 + 校验方法」那一块）：
+
+| 层 | 选型 | 在本仓库 |
+|---|---|---|
+| 桌面壳 | Electron 45.x（内置 Node 24.x），锁小版本、季度升 | 只记录环境坑（§7） |
+| 构建 | Vite 8 + vite-plugin-electron | — |
+| 渲染 | React 19 + TypeScript 7 | — |
+| 路由 | React Router 8 Data Mode（`createHashRouter`，生产走 `file://`） | — |
+| 样式 | Tailwind v4 + shadcn/ui | **本仓库：`styles/liquid-glass.css`** |
+| 数据 | `node:sqlite` 跑在独立 utilityProcess + Drizzle `sqlite-proxy` | 只记录「Electron 内可用」的实测 |
+| 测试 | Vitest（主门）+ Playwright 冒烟 + Biome + `tsc --noEmit` | **本仓库：CDP + 亮度指纹 + 反向自测这一套方法** |
+| 打包 | electron-builder 26.x，仅 Windows x64，不接自动更新 | — |
+
+> 完整的选型定稿（含安全基线、启动顺序、数据层边界、动效策略、开工验证清单）在工作区的
+> `技术栈定稿.md`。本仓库是其中「玻璃怎么做 + 怎么证明它真的渲染了」的执行部分。
+
+**关于许可证**：本仓库是 **GPL-2.0**（上游 `yzrt` 是 GPL-2.0，衍生作品不能改用 MIT）。
+把它抄进你的产品意味着你的产品也要 GPL-2.0。要闭源就得换方案或自己重写这套 CSS。
+
+---
+
 ## 1. 三条命令跑起来
 
 ```bash

@@ -23,7 +23,8 @@
     "pack:check": "node scripts/pack-check.mjs",
     "check:render": "node scripts/check-render.mjs",
     "shot": "node scripts/shot.mjs",
-    "selftest:cleanup": "node scripts/release-check.selftest.check.mjs"
+    "selftest:cleanup": "node scripts/release-check.selftest.check.mjs",
+    "check:ps": "node scripts/ps-parse-check.mjs"
   },
   "engines": {
     "node": ">=22"
