@@ -185,10 +185,12 @@ window.__probe = () => {
     hintClientW: hint ? hint.clientWidth : null,
     glassCount: document.querySelectorAll('.glass').length,
     focusRing: (() => {
-      if (!card) return null;
-      card.focus();
-      const v = cs(card, 'outline-color');
-      card.blur();
+      // pill 是 role=button + tabindex=0，用它在真实键盘路径上取焦点环颜色
+      const btn = document.querySelector('.glass--pill');
+      if (!btn) return null;
+      btn.focus();
+      const v = cs(btn, 'outline-color');
+      btn.blur();
       return v;
     })(),
   };
