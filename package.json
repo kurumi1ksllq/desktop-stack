@@ -17,6 +17,7 @@
   },
   "scripts": {
     "verify": "node scripts/verify.mjs",
+    "selftest": "node scripts/verify.selftest.mjs",
     "check:render": "node scripts/check-render.mjs",
     "shot": "node scripts/shot.mjs"
   },

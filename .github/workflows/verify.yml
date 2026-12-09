@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/verify.mjs
+      # 自测：注入 8 处已知违规，确认 verify 真的会红（issue #12）
+      - run: node scripts/verify.selftest.mjs
 
   # 真实渲染：断言（主题/对比度/阴影/溢出）+ 预览图指纹
   # 没有这一步，preview/glass-demo.png 会静默过期（issue #20）
