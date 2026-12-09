@@ -7,7 +7,8 @@
   "branch": "issue-11-contrast-shadow-overflow",
   "createdAt": "2026-12-10T00:17:00+08:00",
   "urls": {
-    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/21"
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/21",
+    "mergeCommit": "https://github.com/kurumi1ksllq/desktop-stack/commit/92a78c0"
   },
   "relatedIssues": [7, 8, 9, 11, 20],
   "stages": [
@@ -18,7 +19,7 @@
     { "id": "pr", "status": "done", "note": "pull/21 已开，含改动表、效果轴/文档轴证据、视觉变更说明。" },
     { "id": "ci", "status": "pending", "note": "等 GitHub Actions 结果。" },
     { "id": "review", "status": "done", "note": "效果轴：Edge 158 headless + CDP，改前/改后各 3 个媒体条件取 computed style，并做像素比对与 2× 放大对照。文档轴：契约 + README 一致性。" },
-    { "id": "merge", "status": "pending", "note": "等用户「合并」口令。" }
+    { "id": "merge", "status": "done", "note": "用户卡片点选「合并」；squash 合并为 92a78c0，分支已删，main CI success（8s），合并后 main 上 verify exit 0。" }
   ],
   "scope": [
     "styles/liquid-glass.css: 新增 --glass-contrast-{border,rim,outer}（:root + 暗色媒体查询 + .dark 三处）；prefers-contrast 块改用变量；drop-shadow 改 calc(var(--h) * 0.08) / (var(--h) * 0.025)；新增 .glass > div > * 复位 white-space",
@@ -53,6 +54,8 @@
     "nestedOverflow": "PASS（hint white-space nowrap -> normal；scrollWidth/clientWidth 407/276 -> 276/276）",
     "focusRingUnchanged": "PASS（rgb(245,245,245)，本轮未触碰）",
     "screenshotRefreshed": "PASS（preview/glass-demo.png 76174B -> 73212B，1064x555）",
+    "mainCiAfterMerge": "PASS（92a78c0，8s，conclusion=success）",
+    "mainVerifyAfterMerge": "PASS（exit 0）",
     "notVerified": [
       "Safari / Firefox 观感（本机只有 Edge/Chromium）",
       "200% 高 DPI 下的 1px 高光",
