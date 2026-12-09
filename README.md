@@ -443,7 +443,11 @@ node scripts/verify.selftest.mjs
 node scripts/release-check.mjs
 node scripts/release-check.selftest.mjs
 # 期望：[release] OK — vX.Y.Z 可以发布
-#       [release-selftest] OK — 7 个场景全部符合预期
+#       [release-selftest] OK — 8 个场景全部符合预期
+
+# 1e. 临时目录清理验收：正常跑 + 崩溃注入（%TEMP% 里不许留 glass-release-*）
+node scripts/release-check.selftest.check.mjs
+# 期望：[selftest-check] OK — 3 条清理判据全部通过
 
 # 1d. 真打一次包，确认 tarball 里有 scripts 注册的那些文件
 node scripts/pack-check.mjs

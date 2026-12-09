@@ -33,6 +33,8 @@ jobs:
       - run: node scripts/verify.selftest.mjs
       # 发布检查的自测：临时 git 仓库里造 7 个场景（含 shell 注入载荷）
       - run: node scripts/release-check.selftest.mjs
+      # 临时目录清理验收：正常路径 + 崩溃路径（issue #49）
+      - run: node scripts/release-check.selftest.check.mjs
       # 真打一次包，确认 tarball 里有 scripts 注册的那些文件（issue #37）
       - run: node scripts/pack-check.mjs
 
