@@ -1,6 +1,6 @@
 {
   "name": "@kurumi1ksllq/desktop-stack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "液态玻璃 + 桌面应用技术栈：可直接抄的纯 CSS 样式、实测踩坑、Electron 环境坑",
   "type": "module",
   "files": [
