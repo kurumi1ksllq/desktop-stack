@@ -314,7 +314,8 @@ desktop-stack/
 │   ├── glass-demo.png        ← 实测截图
 │   └── refraction-vs-blur.png← SVG 方案 vs 纯 blur 对照
 ├── scripts/
-│   ├── verify.mjs            ← 零依赖自检：必需文件 / 样式写法 / 文字色走变量 / README 行数
+│   ├── verify.mjs            ← 零依赖自检：文件 / 写法 / CSS 语法 / 路径泄漏 / 文档契约
+│   ├── verify.selftest.mjs   ← 自检的自测：注入 8 处违规，确认 verify 真的会红
 │   ├── check-render.mjs      ← 渲染门禁：真浏览器跑示例页，断言 + 预览图指纹
 │   ├── shot.mjs              ← 重拍预览图（用本机 Edge/Chrome，不需要 Electron）
 │   ├── lib/render.mjs        ← 上面的共用件：找浏览器、CDP 驱动、取计算样式
@@ -340,11 +341,20 @@ desktop-stack/
 ```powershell
 # 1. 仓库自检（零依赖，在任何目录都能跑）
 node scripts/verify.mjs
-# 期望：[verify] OK — 5 个必需文件齐全，样式与示例通过检查
+# 期望：[verify] OK — 5 个必需文件齐全，样式、示例、路径与文档通过检查
+
+# 1b. 自检的自测：注入 8 处已知违规，确认它真的会红
+node scripts/verify.selftest.mjs
+# 期望：[selftest] OK — 8 处注入全部被拦住，恢复后重新变绿
 ```
 
-`verify.mjs` 查的是**形状**：必需文件在不在、有没有用被否掉的写法、文字色有没有走变量、README 有没有写死行数。
+`verify.mjs` 查的是**形状**：必需文件在不在、有没有用被否掉的写法、CSS 括号是否平衡、
+属性名有没有拼错（`backdrop-filtr` 这类）、`@media`/`.dark` 块里有没有写死颜色、
+有没有泄漏本机绝对路径、README 有没有写死行数、README 里的相对图片路径是否在发布包里。
 它**不能**替你判断观感 —— 观感只能看图。
+
+`verify.selftest.mjs` 是它的反向验证：把仓库复制到临时目录，逐条注入已知违规，
+确认每条都会让 `verify` 退出码变 1。改 `verify.mjs` 之后跑一遍，避免"检查器自己坏了却没人知道"。
 
 ```powershell
 # 2. 渲染门禁：用本机浏览器真跑一遍示例页（不需要 Electron，也不需要装任何依赖）
