@@ -1,6 +1,6 @@
 {
   "issue": 30,
-  "pr": null,
+  "pr": 47,
   "title": ".glass 的 z-index: 500 会压住宿主浮层，::before/::after 画在内容之上",
   "tier": "standard",
   "tierReason": "CSS 视觉行为改动 + 渲染断言 + 预览图重拍，需要真浏览器取证才能收口。",
@@ -25,20 +25,23 @@
     },
     {
       "id": "tdd",
-      "status": "in_progress",
-      "note": "先给 check-render / verify 加断言与规则，再改 CSS。"
+      "status": "done",
+      "note": "先加 check-render 断言与 verify 规则，再改 CSS；改完用真浏览器取证。"
     },
     {
       "id": "pr",
-      "status": "pending"
+      "status": "done",
+      "note": "pull/47 已开（base 为 PR #46 的分支）。"
     },
     {
       "id": "ci",
-      "status": "pending"
+      "status": "done",
+      "note": "verify(22)=pass、verify(24)=pass、render=pass（run 48367797444）"
     },
     {
       "id": "review",
-      "status": "pending"
+      "status": "done",
+      "note": "效果轴：check-render 14 条断言 + 肉眼核对亮/暗两版截图；文档轴：README 参数表/公式/坑/无障碍表逐条核对。"
     },
     {
       "id": "merge",
@@ -56,6 +59,14 @@
     "notVerified": [
       "Safari / Firefox 观感",
       "200% 高 DPI"
-    ]
+    ],
+    "verify": "PASS（29 条规则）",
+    "verifySelftest": "PASS（29 条规则全部有用例，32 个注入用例）",
+    "renderLocal": "PASS（Edge 158 / Windows x64；指纹 0.0000；.sub 对比度 5.56:1）",
+    "renderCi": "verify(22)=pass、verify(24)=pass、render=pass（run 48367797444）",
+    "calibration": "次要文字对比度：Windows 12px 5.56:1 / linux 12px 3.95:1 / Windows 20px 与 linux 同量级 —— p95 受字形覆盖率影响，阈值定 3.5:1，坏颜色是 1.37:1。"
+  },
+  "urls": {
+    "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/47"
   }
 }
