@@ -11,8 +11,9 @@
  *      指纹刻意做得很粗：抗字体与抗锯齿的跨平台差异，但对主题、配色、
  *      元素缺失这类整体变化敏感。它只挡「图静默过期」，不做像素级回归。
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { withRenderedScenes, PROBE_SOURCE } from './lib/render.mjs';
 import { decodePNG, lumaGrid, gridDiff } from './lib/png.mjs';
 
@@ -33,7 +34,7 @@ const GATE = { meanAbsL: 0.05, changedRatio: 0.05, cellThreshold: 0.12 };
 const root = join(import.meta.dirname, '..');
 const baselinePath = resolve(root, arg('baseline', 'preview/glass-demo.png'));
 const browserPath = arg('browser', undefined);
-const pageUrl = 'file:///' + join(root, 'examples', 'glass-demo.html').replace(/\\/g, '/');
+const pageUrl = pathToFileURL(join(root, 'examples', 'glass-demo.html')).href;
 
 const failures = [];
 const notes = [];
@@ -79,7 +80,7 @@ const scenes = [
 
 const captured = {};
 
-const { browser } = await withRenderedScenes({
+const { browser, cleanup } = await withRenderedScenes({
   browserPath,
   pageUrl,
   scenes,
@@ -152,23 +153,37 @@ if (!dark.focusRing || dark.focusRing === 'rgba(0, 0, 0, 0)') {
 // —— 断言 6：元素数量没变（防止示例页被改坏）——
 if (dark.glassCount !== 4) failures.push(`.glass 元素数量是 ${dark.glassCount}，示例页应有 4 个`);
 
+// —— 断言 7：临时 profile 必须删干净（issue #40）——
+// 以前 kill() 后立刻 rmSync，Windows 上必然 EPERM，被 catch 吞掉 —— 每次运行静默漏 10MB。
+if (!cleanup?.removed) {
+  failures.push(`临时 profile 没删掉：${cleanup?.profile ?? '(未知路径)'}（清理失败不该静默通过）`);
+}
+
 // —— 指纹比对：图是否还和样式对得上 ——
 let pixelInfo = null;
 if (!flag('no-pixel')) {
   if (!existsSync(baselinePath)) {
     failures.push(`基准图不存在：${baselinePath}（用 node scripts/shot.mjs 生成）`);
   } else {
-    const base = lumaGrid(decodePNG(readFileSync(baselinePath)), GRID.cols, GRID.rows);
-    const now = lumaGrid(decodePNG(captured.dark.png), GRID.cols, GRID.rows);
-    const diff = gridDiff(base, now, GATE.cellThreshold);
-    pixelInfo = diff;
-    if (diff.meanAbsL > GATE.meanAbsL || diff.changedRatio > GATE.changedRatio) {
-      failures.push(
-        `预览图和当前样式对不上：平均差 ${diff.meanAbsL.toFixed(4)}（限 ${GATE.meanAbsL}）、` +
-          `显著变化格 ${(diff.changedRatio * 100).toFixed(1)}%（限 ${(GATE.changedRatio * 100).toFixed(0)}%）、` +
-          `最大差在 col${diff.maxCell.col}/row${diff.maxCell.row}。` +
-          '确认改动符合预期后跑 node scripts/shot.mjs 重拍'
-      );
+    let base = null;
+    try {
+      base = lumaGrid(decodePNG(readFileSync(baselinePath)), GRID.cols, GRID.rows);
+    } catch (e) {
+      // 基准图格式不支持时给一句能读懂的话，而不是一段未捕获的栈
+      failures.push(`基准图读不了：${baselinePath} —— ${e.message}`);
+    }
+    if (base) {
+      const now = lumaGrid(decodePNG(captured.dark.png), GRID.cols, GRID.rows);
+      const diff = gridDiff(base, now, GATE.cellThreshold);
+      pixelInfo = diff;
+      if (diff.meanAbsL > GATE.meanAbsL || diff.changedRatio > GATE.changedRatio) {
+        failures.push(
+          `预览图和当前样式对不上：平均差 ${diff.meanAbsL.toFixed(4)}（限 ${GATE.meanAbsL}）、` +
+            `显著变化格 ${(diff.changedRatio * 100).toFixed(1)}%（限 ${(GATE.changedRatio * 100).toFixed(0)}%）、` +
+            `最大差在 col${diff.maxCell.col}/row${diff.maxCell.row}。` +
+            '确认改动符合预期后跑 node scripts/shot.mjs 重拍'
+        );
+      }
     }
   }
 }
@@ -186,6 +201,16 @@ if (pixelInfo) {
 for (const n of notes) console.log(`[render] 注意：${n}`);
 
 if (failures.length) {
+  // 把本次实际截图落盘，CI 用 upload-artifact 带走 —— 否则失败时只有一串数字，没法判断
+  try {
+    mkdirSync(resolve(root, '.render'), { recursive: true });
+    for (const [name, c] of Object.entries(captured)) {
+      writeFileSync(resolve(root, '.render', `failed-${name}.png`), c.png);
+    }
+    console.error(`[render] 本次截图已写到 .render/failed-*.png（基准图 ${baselinePath}）`);
+  } catch (e) {
+    console.error(`[render] 截图落盘失败：${e.message}`);
+  }
   console.error(`[render] ${failures.length} 处问题`);
   for (const f of failures) console.error('  - ' + f);
   process.exit(1);

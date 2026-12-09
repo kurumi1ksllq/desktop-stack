@@ -2,8 +2,11 @@
 
 > 以后做桌面软件，先看这个仓库就够了。
 >
-> 所有结论都在 **Electron 45.3.3 / Chromium / Windows x64** 里真跑过并截图确认。
+> 所有结论都在 **Electron 45.3.2 / Chromium / Windows x64** 里真跑过并截图确认。
 > 标注：**已实测** = 本机跑通；**未验证** = 没在本机确认。
+>
+> 两个环境别混：§10 那组 `probe.json` 数字来自 **Electron 45.3.2**；首屏那张预览图由
+> **Edge 158 headless** 拍（截图条件见下）。渲染门禁在 CI 上跑的是 Linux + Chrome。
 
 ![效果](https://raw.githubusercontent.com/kurumi1ksllq/desktop-stack/main/preview/glass-demo.png)
 
@@ -325,7 +328,9 @@ desktop-stack/
 │   └── refraction-vs-blur.png← SVG 方案 vs 纯 blur 对照
 ├── scripts/
 │   ├── verify.mjs            ← 零依赖自检：文件 / 写法 / CSS 语法 / 路径泄漏 / 文档契约
-│   ├── verify.selftest.mjs   ← 自检的自测：注入 8 处违规，确认 verify 真的会红
+│   ├── verify.selftest.mjs   ← 自检的自测：逐条注入违规，确认每条规则真的会红
+│   ├── release-check.mjs     ← 发布前检查：版本号 / tag / 工作区是否自洽
+│   ├── release-check.selftest.mjs ← 发布检查的自测：临时 git 仓库里造 7 个场景
 │   ├── check-render.mjs      ← 渲染门禁：真浏览器跑示例页，断言 + 预览图指纹
 │   ├── shot.mjs              ← 重拍预览图（用本机 Edge/Chrome，不需要 Electron）
 │   ├── lib/render.mjs        ← 上面的共用件：找浏览器、CDP 驱动、取计算样式
@@ -351,11 +356,21 @@ desktop-stack/
 ```powershell
 # 1. 仓库自检（零依赖，在任何目录都能跑）
 node scripts/verify.mjs
-# 期望：[verify] OK — 5 个必需文件齐全，样式、示例、路径与文档通过检查
+# 期望：[verify] OK — 6 个必需文件齐全，27 条规则全部通过
 
-# 1b. 自检的自测：注入 8 处已知违规，确认它真的会红
+# 1b. 自检的自测：27 条规则逐条注入，确认每条都会红、且报错行号指得准
 node scripts/verify.selftest.mjs
-# 期望：[selftest] OK — 8 处注入全部被拦住，恢复后重新变绿
+# 期望：[selftest] OK — 27 条规则全部有用例，30 个注入用例全部被拦住
+
+# 1c. 发布前检查（版本号 / tag / 工作区是否自洽）与它的自测
+node scripts/release-check.mjs
+node scripts/release-check.selftest.mjs
+# 期望：[release] OK — vX.Y.Z 可以发布
+#       [release-selftest] OK — 7 个场景全部符合预期
+
+# 1d. 真打一次包，确认 tarball 里有 scripts 注册的那些文件
+node scripts/pack-check.mjs
+# 期望：[pack] OK — tarball 内容与 package.json 的 scripts 自洽
 ```
 
 `verify.mjs` 查的是**形状**：必需文件在不在、有没有用被否掉的写法、CSS 括号是否平衡、
@@ -363,8 +378,10 @@ node scripts/verify.selftest.mjs
 有没有泄漏本机绝对路径、README 有没有写死行数、README 里的相对图片路径是否在发布包里。
 它**不能**替你判断观感 —— 观感只能看图。
 
-`verify.selftest.mjs` 是它的反向验证：把仓库复制到临时目录，逐条注入已知违规，
-确认每条都会让 `verify` 退出码变 1。改 `verify.mjs` 之后跑一遍，避免"检查器自己坏了却没人知道"。
+`verify.selftest.mjs` 是它的反向验证：每条规则往临时副本里注入一处已知违规，
+确认 `verify` 退出码变 1、输出里出现对应的 `[rule:<id>]`、**而且报出的 `文件:行号` 那一行真的包含违规内容**。
+最后一条是关键——行号算错时前两条都会绿（issue #42 就是这么漏掉的）。改 `verify.mjs` 之后跑一遍，
+它会用 `--list-rules` 反查覆盖率：任何一条规则没有用例就直接 FAIL。
 
 ```powershell
 # 2. 渲染门禁：用本机浏览器真跑一遍示例页（不需要 Electron，也不需要装任何依赖）
@@ -433,10 +450,13 @@ DOM 尺寸与文字颜色写进 `.probe/probe.json`。实测输出（Electron 45
 
 ## 许可
 
-MIT。
+**GPL-2.0**。完整许可见 `LICENSE`。
 
-液态玻璃样式改写自 [gitee.com/greyd097/yzrt](https://gitee.com/greyd097/yzrt) 的「纯 CSS 液态玻璃」。
-完整的上游链条见 `THIRD-PARTY-NOTICES.md`。
+液态玻璃样式改写自 [gitee.com/greyd097/yzrt](https://gitee.com/greyd097/yzrt) 的「纯 CSS 液态玻璃」，
+**那份上游是 GPL-2.0**（不是 MIT），所以这个仓库整体也必须是 GPL-2.0 —— 衍生作品不能改用更宽松的许可证。
+版权行与逐条改动说明见 `THIRD-PARTY-NOTICES.md`。
+
+> 早期版本这里写的是 MIT，是错的（issue #27）。如果你在 MIT 期间拿到过这个仓库，请按 GPL-2.0 重新理解授权范围。
 
 ---
 

@@ -1,0 +1,58 @@
+{
+  "issue": 41,
+  "pr": null,
+  "title": "标注 tag 让 release-check 的「tag 指向 HEAD」分支永不可达；预发布 tag 让 bump 检查静默失效",
+  "tier": "standard",
+  "tierReason": "要改 tag 解析与版本比较两处，并补自测用例。",
+  "branch": "issue-27-43-release-and-gates",
+  "createdAt": "2026-12-10T09:40:00+08:00",
+  "stackNote": "本分支与 PR 覆盖 #27 #37 #38 #39 #40 #41 #42 #43 #44；#45 的非 CSS 条目也在这里，CSS 条目留在下一个 PR。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；许可证走 GPL-2.0 由用户拍板。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/41 由 review 结论逐条建立（#27-#45）。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-27-43-release-and-gates，从 main 4d63c79 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "in_progress",
+      "note": "先给 verify.selftest.mjs 加注入用例确认红灯，再改实现。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "scripts/release-check.mjs: refs/tags/<name> -> refs/tags/<name>^{commit}",
+    "scripts/release-check.mjs: 版本比较改成严格 semver 解析，NaN 时 fail 而不是走 else",
+    "scripts/verify.selftest.mjs: 新增用例 —— 标注 tag 指向 HEAD 时 exit 0；version 带 -rc.1 时给出明确结论"
+  ],
+  "changes": [],
+  "verification": {
+    "notVerified": []
+  }
+}

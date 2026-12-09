@@ -18,7 +18,8 @@ f493330                 19:13:21  fix: verify.mjs 在安装后的包里误报 (#
 
 ## 流程
 
-1. **PR 合入 main**，CI 绿（`verify` + `selftest` + `render` 三个 job）
+1. **PR 合入 main**，CI 绿（`verify` + `render` **两个 job**；
+   `verify` job 里依次跑 `verify` / `selftest` / `selftest:release` / `pack:check` 四步）
 2. **在一个专门的 chore 提交里 bump `package.json` 的 `version`**
    - 只改文档/脚本 → patch（1.1.0 → 1.1.1）
    - 改了样式行为或新增脚本 → minor（1.0.4 → 1.1.0）
@@ -28,6 +29,15 @@ f493330                 19:13:21  fix: verify.mjs 在安装后的包里误报 (#
    ```powershell
    node scripts/release-check.mjs
    # 期望：[release] OK — vX.Y.Z 可以发布
+   node scripts/pack-check.mjs
+   # 期望：[pack] OK — tarball 内容与 package.json 的 scripts 自洽
+   ```
+
+   两个脚本自己的判据也要能红：
+
+   ```powershell
+   node scripts/verify.selftest.mjs          # 27 条规则逐条注入
+   node scripts/release-check.selftest.mjs   # 7 个 git 场景
    ```
 
 4. **打 tag 并推送**

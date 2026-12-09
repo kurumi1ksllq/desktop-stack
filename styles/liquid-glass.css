@@ -2,7 +2,9 @@
  * liquid-glass.css —— 纯 CSS 液态玻璃
  * ----------------------------------------------------------------------------
  * 来源：https://gitee.com/greyd097/yzrt 「纯 CSS 液态玻璃」的通用化重写
- * 许可：MIT
+ * 许可：GPL-2.0 —— 与上游一致。上游是 GPL-2.0（不是 MIT），
+ *       本文件因此不能按 MIT 分发；见 THIRD-PARTY-NOTICES.md 与 issue #27。
+ * 版权：Copyright (c) greyd097（上游）/ Copyright (c) 2026 kurumi1ksllq（改写）
  *
  * 特性：
  *   - 零依赖、零 JS、零 SVG filter
@@ -10,7 +12,7 @@
  *   - 明暗两套主题，只靠覆盖 CSS 变量切换
  *   - 4 个尺寸预设（icon / pill / card / chip），改 3 个变量就能自定义
  *
- * 已验证：Electron 45.3.3 / Chromium 渲染进程 / Windows x64（截图确认）
+ * 已验证：Electron 45.3.2 / Chromium 渲染进程 / Windows x64（截图确认）
  *
  * 最小用法：
  *   <link rel="stylesheet" href="liquid-glass.css">

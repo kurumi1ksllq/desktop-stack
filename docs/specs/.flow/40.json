@@ -1,0 +1,67 @@
+{
+  "issue": 40,
+  "pr": null,
+  "title": "渲染链路没有超时，临时 profile 每次静默漏 10MB",
+  "tier": "standard",
+  "tierReason": "要改 CDP 客户端、清理逻辑、CI 超时，并让残留变成可见的失败。",
+  "branch": "issue-27-43-release-and-gates",
+  "createdAt": "2026-12-10T09:40:00+08:00",
+  "stackNote": "本分支与 PR 覆盖 #27 #37 #38 #39 #40 #41 #42 #43 #44；#45 的非 CSS 条目也在这里，CSS 条目留在下一个 PR。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；许可证走 GPL-2.0 由用户拍板。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/40 由 review 结论逐条建立（#27-#45）。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-27-43-release-and-gates，从 main 4d63c79 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "in_progress",
+      "note": "先给 verify.selftest.mjs 加注入用例确认红灯，再改实现。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "scripts/lib/render.mjs: CDP.send 加 20s 超时，超时 reject",
+    "scripts/lib/render.mjs: cleanup 改成 kill -> 等待 -> 带重试删除，仍失败时打印警告",
+    "scripts/check-render.mjs: 结束时自检临时目录残留，残留则 exit 1",
+    ".github/workflows/verify.yml: render job 加 timeout-minutes: 5"
+  ],
+  "changes": [
+    {
+      "at": "review",
+      "what": "残留自检做成「本次运行自己创建的那个目录」而不是「扫 %TEMP% 下所有 glass-render-*」",
+      "reason": "历史残留（本机 22 个 / 223MB）不该让新的一次运行失败；只对自己创建的目录负责。"
+    }
+  ],
+  "verification": {
+    "notVerified": [
+      "Windows 上 kill 后多久文件句柄真正释放（用固定重试次数兜底，未做平台标定）"
+    ]
+  }
+}

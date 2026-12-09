@@ -1,0 +1,69 @@
+{
+  "issue": 27,
+  "pr": null,
+  "title": "许可证：样式派生自 GPL-2.0 的上游仓库，本仓库却按 MIT 声明",
+  "tier": "standard",
+  "tierReason": "改 LICENSE、package.json、NOTICES、README、CSS 文件头五处，且要加一条可执行契约防止回退。",
+  "branch": "issue-27-43-release-and-gates",
+  "createdAt": "2026-12-10T09:40:00+08:00",
+  "stackNote": "本分支与 PR 覆盖 #27 #37 #38 #39 #40 #41 #42 #43 #44；#45 的非 CSS 条目也在这里，CSS 条目留在下一个 PR。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；许可证走 GPL-2.0 由用户拍板。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/27 由 review 结论逐条建立（#27-#45）。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-27-43-release-and-gates，从 main 4d63c79 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "in_progress",
+      "note": "先给 verify.selftest.mjs 加注入用例确认红灯，再改实现。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "LICENSE: MIT -> GPL-2.0 全文",
+    "styles/liquid-glass.css: 文件头如实写明上游 GPL-2.0 与版权行",
+    "THIRD-PARTY-NOTICES.md: License 字段改 GPL-2.0，补上游 Copyright 行",
+    "package.json: license 字段 MIT -> GPL-2.0",
+    "README.md: 许可段同步",
+    "scripts/verify.mjs: 新增许可证一致性契约（package.json / LICENSE / NOTICES 三处必须一致，且 NOTICES 不得写 License: MIT）"
+  ],
+  "changes": [
+    {
+      "at": "review",
+      "what": "契约只查「三处一致」，不查上游仓库",
+      "reason": "verify.mjs 是零依赖离线脚本，不该联网校验上游 LICENSE；上游是 GPL-2.0 这个事实写在 NOTICES 里，由人复核。"
+    }
+  ],
+  "verification": {
+    "notVerified": [
+      "上游是否另有口头授权（无从核实，按 LICENSE 文件为准）"
+    ]
+  }
+}

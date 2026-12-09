@@ -1,0 +1,58 @@
+{
+  "issue": 43,
+  "pr": null,
+  "title": "verify.selftest.mjs 只反向验证 8/17 条规则，且从不校验报错行号",
+  "tier": "standard",
+  "tierReason": "用例数要从 8 扩到覆盖全部规则，断言格式也要改。",
+  "branch": "issue-27-43-release-and-gates",
+  "createdAt": "2026-12-10T09:40:00+08:00",
+  "stackNote": "本分支与 PR 覆盖 #27 #37 #38 #39 #40 #41 #42 #43 #44；#45 的非 CSS 条目也在这里，CSS 条目留在下一个 PR。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；许可证走 GPL-2.0 由用户拍板。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/43 由 review 结论逐条建立（#27-#45）。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-27-43-release-and-gates，从 main 4d63c79 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "in_progress",
+      "note": "先给 verify.selftest.mjs 加注入用例确认红灯，再改实现。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "scripts/verify.selftest.mjs: 每条规则一个注入用例",
+    "scripts/verify.selftest.mjs: 断言改成同时校验退出码 + 期望片段 + 文件:行号",
+    "scripts/verify.selftest.mjs: 输出「规则 -> 用例 -> 结果」对照表，缺用例的规则显式 FAIL"
+  ],
+  "changes": [],
+  "verification": {
+    "notVerified": []
+  }
+}

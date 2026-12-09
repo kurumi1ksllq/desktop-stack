@@ -1,0 +1,60 @@
+{
+  "issue": 44,
+  "pr": null,
+  "title": "文档口径不一致：版本号三处、同一指标五个数、flow 记录 stale",
+  "tier": "standard",
+  "tierReason": "横跨 README / CSS 注释 / docs/release.md / 四个 flow 记录，且要加一条防回退契约。",
+  "branch": "issue-27-43-release-and-gates",
+  "createdAt": "2026-12-10T09:40:00+08:00",
+  "stackNote": "本分支与 PR 覆盖 #27 #37 #38 #39 #40 #41 #42 #43 #44；#45 的非 CSS 条目也在这里，CSS 条目留在下一个 PR。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；许可证走 GPL-2.0 由用户拍板。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/44 由 review 结论逐条建立（#27-#45）。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-27-43-release-and-gates，从 main 4d63c79 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "in_progress",
+      "note": "先给 verify.selftest.mjs 加注入用例确认红灯，再改实现。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "README.md: 统一验证环境口径（哪条结论在哪个环境验证过）",
+    "README.md / styles/liquid-glass.css: 对比度数字统一到合成后 WCAG 1.4.11 算法，旧数字删除",
+    "docs/specs/.flow/1.json、5.json、11.json、13.json: stage 与事实对齐",
+    "docs/release.md: 「三个 job」改「两个 job」",
+    "scripts/verify.mjs: 新增契约 —— README 不得出现两种不同的 Electron 版本号"
+  ],
+  "changes": [],
+  "verification": {
+    "notVerified": []
+  }
+}

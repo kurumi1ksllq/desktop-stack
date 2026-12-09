@@ -1,0 +1,68 @@
+{
+  "issue": 37,
+  "pr": null,
+  "title": "发布包只含 scripts/verify.mjs，scripts 却注册了 4 条命令",
+  "tier": "standard",
+  "tierReason": "要动 package.json、README、CI 三处，并新增一条打包自洽检查。",
+  "branch": "issue-27-43-release-and-gates",
+  "createdAt": "2026-12-10T09:40:00+08:00",
+  "stackNote": "本分支与 PR 覆盖 #27 #37 #38 #39 #40 #41 #42 #43 #44；#45 的非 CSS 条目也在这里，CSS 条目留在下一个 PR。",
+  "stages": [
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「挨个提交 issue，然后开始修」；许可证走 GPL-2.0 由用户拍板。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "issues/37 由 review 结论逐条建立（#27-#45）。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "issue-27-43-release-and-gates，从 main 4d63c79 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "in_progress",
+      "note": "先给 verify.selftest.mjs 加注入用例确认红灯，再改实现。"
+    },
+    {
+      "id": "pr",
+      "status": "pending"
+    },
+    {
+      "id": "ci",
+      "status": "pending"
+    },
+    {
+      "id": "review",
+      "status": "pending"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户「合并」口令。"
+    }
+  ],
+  "scope": [
+    "package.json: files 纳入 scripts/ 整目录（含 lib/ 与 selftest/check-render/shot/release-check）",
+    "package.json: scripts 四条命令与 files 对齐",
+    "scripts/verify.mjs: 新增契约 —— scripts 里每条 node 命令指向的文件必须存在",
+    ".github/workflows/verify.yml: 新增 pack 检查步骤",
+    "README.md §10: 标注哪些命令只在源码仓库可用"
+  ],
+  "changes": [
+    {
+      "at": "tdd",
+      "what": "最初想把 files 收窄到只剩 verify 一条命令",
+      "reason": "收窄会让 npm 用户拿不到 check-render 与 selftest，等于把门禁变成仓库私有；改成把 scripts/ 整目录纳入包内，四条命令在安装后都能跑。"
+    }
+  ],
+  "verification": {
+    "notVerified": [
+      "npm 安装后 check-render 在无浏览器环境下的行为（会走「找不到浏览器」的报错路径，未逐平台验证）"
+    ]
+  }
+}
