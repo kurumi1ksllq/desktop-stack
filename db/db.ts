@@ -62,13 +62,21 @@ export function createDb<TSchema extends Record<string, unknown>>(
   // 忙等 5 秒再报 SQLITE_BUSY，避免瞬时并发直接失败。
   sqlite.exec('PRAGMA busy_timeout = 5000');
 
-  /* ---------------- 语句缓存 ---------------- */
+  /* ---------------- 语句缓存（LRU） ----------------
+   * 命中时必须先 delete 再 set：Map 保持插入顺序，不刷新位置的话
+   * 容量满时淘汰的是「最早插入」的而不是「最久未用」的 —— 那是 FIFO，
+   * 会把正在被复用的热语句踢掉（issue #56）。
+   */
   const cache = new Map<string, StatementSync>();
   const cacheSize = opts.cacheSize ?? 64;
 
   function prepare(sql: string): StatementSync {
     const hit = cache.get(sql);
-    if (hit) return hit;
+    if (hit) {
+      cache.delete(sql);      // 先摘下来
+      cache.set(sql, hit);    // 再放回队尾 = 最近使用
+      return hit;
+    }
 
     const stmt = sqlite.prepare(sql);
     stmt.setReturnArrays(true); // ① 见文件头说明

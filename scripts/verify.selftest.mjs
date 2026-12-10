@@ -208,10 +208,20 @@ const CASES = [
     marker: 'execSync',
     apply: (d) => write(d, 'scripts/bad-shell.mjs', "import { execSync } from 'node:child_process';\nexecSync('x');\n") },
 
-  { rule: 'readme-single-electron-version', name: 'README 出现两个 Electron 版本号（issue #44）',
-    expect: '个不同的 Electron 版本', marker: 'Electron 45.3.9',
-    // 契约现在合并读 README.md + docs/GLASS.md，所以往 GLASS.md 追加，行号也必须指向 GLASS.md
+  { rule: 'readme-single-electron-version', name: 'GLASS.md 出现与选型口径不同的 Electron 版本（issue #44）',
+    expect: '与选型口径', marker: 'Electron 45.3.9',
     apply: (d) => append(d, 'docs/GLASS.md', '\n> 也在 Electron 45.3.9 里跑过。\n') },
+
+  // issue #56：以前这条规则只扫 README + GLASS，STACK.md 里的 45.3.3 从来没被查过。
+  // 这个用例专门盯那个盲区 —— 往 STACK.md 追加一个不同版本，必须红，且行号指向 STACK.md。
+  { rule: 'readme-single-electron-version', name: 'docs/STACK.md 出现不同版本（issue #56 的盲区）',
+    expect: '与选型口径', marker: 'Electron 45.3.9',
+    apply: (d) => append(d, 'docs/STACK.md', '\n\n在 Electron 45.3.9 内也跑过。\n') },
+
+  // 反向用例：写成「当时为 …」的历史实测记录必须放行，否则这条规则会逼人伪造证据
+  { rule: 'readme-single-electron-version', name: '标了「当时为」的历史实测版本不算漂移（issue #56）',
+    expect: '与选型口径', marker: null, invert: true,
+    apply: (d) => append(d, 'docs/STACK.md', '\n\n> 当时为 Electron 45.3.2，实测通过。\n') },
 
   { rule: 'glass-box-sizing', name: '.glass 缺 box-sizing: border-box（issue #29）',
     expect: '缺少 box-sizing', marker: null,

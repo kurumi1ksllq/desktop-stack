@@ -29,6 +29,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: node scripts/verify.mjs
+      # 迁移器自测（issue #56）：8 条判据跑在真实 node:sqlite 上。
+      # 以前这个文件只存在于仓库里、从没接线到任何自动化 —— 一个没人跑的好测试等于不存在。
+      - run: node db/migrate.test.mjs
       # 自测：逐条注入违规，确认每条规则真的会红、且报错行号指得准
       - run: node scripts/verify.selftest.mjs
       # 发布检查的自测：临时 git 仓库里造 7 个场景（含 shell 注入载荷）

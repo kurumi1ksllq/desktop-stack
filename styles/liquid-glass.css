@@ -12,7 +12,9 @@
  *   - 明暗两套主题，只靠覆盖 CSS 变量切换（.dark / .light 可强制指定）
  *   - 4 个尺寸预设（icon / pill / card / chip），改 3 个变量就能自定义
  *
- * 已验证：Electron 45.3.2 / Chromium 渲染进程 / Windows x64（截图确认）
+ * 已验证：当时为 Electron 45.3.2 / Chromium 渲染进程 / Windows x64（截图确认）
+ *   注：这里的版本号是**当时实测**的版本，不是当前选型锁定版本（见 docs/STACK.md §6）。
+ *   样式本身只依赖 backdrop-filter / box-shadow / filter，不依赖具体 Electron 版本。
  *
  * 最小用法：
  *   <link rel="stylesheet" href="liquid-glass.css">

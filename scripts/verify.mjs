@@ -378,16 +378,52 @@ if (existsSync(readmePath)) {
     }
   }
 
-  // 验证环境只能有一个口径（issue #44）：README 里出现两种不同的 Electron 版本号就是漂移
-  const evMatches = [...readme.matchAll(/Electron\s+(\d+\.\d+\.\d+)/g)];
-  const evVersions = [...new Set(evMatches.map((m) => m[1]))];
-  if (evVersions.length > 1) {
-    // 报「第一个跟别人不一样」的那一处，而不是简单报第一处 —— 否则行号指不到真正该改的行
-    const first = evMatches[0][1];
-    const odd = evMatches.find((m) => m[1] !== first) ?? evMatches[1];
-    const locEv = readmeToFile(odd.index);
-    fail('readme-single-electron-version', locEv.file, locEv.line,
-      `README 里出现了 ${evVersions.length} 个不同的 Electron 版本（${evVersions.join(' / ')}），验证环境只能有一个口径`);
+  // 验证环境只能有一个口径（issue #44 / #56）。
+  //
+  // 以前这条只扫 README.md + docs/GLASS.md，docs/STACK.md 从不检查 ——
+  // 结果 STACK.md 里的 45.3.3 与 README 的 45.7.0 长期并存、CI 全绿（issue #56）。
+  //
+  // 但「全仓只能出现一个 Electron 版本号」是错的规则：实测记录写的是**当时**跑出来的版本，
+  // 强行改成选型版本就等于伪造证据。所以现在的判据是：
+  //   「选型口径」只有一个 —— 即 STACK.md §6 那行「版本已核实」里写的版本。
+  //   其他位置的版本号只有在**同时写明是当时实测**时才算合法。
+  const evRe = /Electron\s+(\d+\.\d+\.\d+)/g;
+  const docsToScan = [
+    README_REL,
+    'docs/STACK.md',
+    'docs/GLASS.md',
+    'styles/liquid-glass.css',
+  ].filter((rel) => existsSync(join(root, rel)));
+
+  // 选型口径：从 STACK.md 的「版本已核实」行里取 electron 的版本
+  let canonicalElectron = null;
+  const stackPath = join(root, 'docs/STACK.md');
+  if (existsSync(stackPath)) {
+    const stackText = readFileSync(stackPath, 'utf8');
+    const verifiedLine = stackText.split('\n').find((l) => /版本已核实/.test(l));
+    if (verifiedLine) {
+      const m = /electron\s*\**\s*(\d+\.\d+\.\d+)/i.exec(verifiedLine);
+      if (m) canonicalElectron = m[1];
+    }
+  }
+  if (!canonicalElectron) {
+    fail('readme-single-electron-version', 'docs/STACK.md', 0,
+      '找不到选型口径：docs/STACK.md 里的「版本已核实」行应当写明 electron 的锁定版本');
+  } else {
+    for (const rel of docsToScan) {
+      const text = readFileSync(join(root, rel), 'utf8');
+      const lines = text.split('\n');
+      lines.forEach((line, i) => {
+        for (const m of line.matchAll(evRe)) {
+          if (m[1] === canonicalElectron) continue;
+          // 合法例外：同一行明确交代了「当时实测」，不冒充选型口径
+          if (/当时(为|实测)|历史实测/.test(line)) continue;
+          fail('readme-single-electron-version', rel, i + 1,
+            `Electron ${m[1]} 与选型口径 ${canonicalElectron} 不一致；` +
+            `若这是历史实测记录，请在该行写明「当时为 Electron ${m[1]}」，否则改成 ${canonicalElectron}`);
+        }
+      });
+    }
   }
 }
 

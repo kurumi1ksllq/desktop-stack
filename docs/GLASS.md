@@ -483,16 +483,17 @@ node scripts/shot.mjs --theme light --out .render/light.png   # 亮色 / 只出�
 ```
 
 第 3 步会在仓库内 `.probe/`（已 gitignore）生成一个最小 Electron 应用、截图、并把**实际生效**的
-DOM 尺寸与文字颜色写进 `.probe/probe.json`。实测输出（Electron 45.3.2 / Windows x64 / 暗色主题）：
+DOM 尺寸与文字颜色写进 `.probe/probe.json`。实测输出（当时为 Electron 45.3.2 / Windows x64 / 暗色主题；
+版本口径见 [STACK.md §7-①](STACK.md)——实测记录写的是当时跑出来的版本，不是现在的选型锁定版本）：
 
 ```json
 {
   "dark": true,
   "dom": [
-    { "cls": "glass glass--icon", "size": [102, 102], "radius": "9999px", "backdrop": "blur(2px)" },
-    { "cls": "glass glass--pill", "size": [322, 102], "radius": "9999px", "backdrop": "blur(2px)" },
-    { "cls": "glass glass--chip", "size": [98, 38],   "radius": "9999px", "backdrop": "blur(2px)" },
-    { "cls": "glass glass--card", "size": [322, 182], "radius": "28px",   "backdrop": "blur(2px)" }
+    { "cls": "glass glass--icon", "size": [100, 100], "radius": "9999px", "backdrop": "blur(2px)" },
+    { "cls": "glass glass--pill", "size": [320, 100], "radius": "9999px", "backdrop": "blur(2px)" },
+    { "cls": "glass glass--chip", "size": [96, 36],   "radius": "9999px", "backdrop": "blur(2px)" },
+    { "cls": "glass glass--card", "size": [320, 180], "radius": "28px",   "backdrop": "blur(2px)" }
   ],
   "text": [
     { "sel": "label", "color": "rgb(245, 245, 245)" },
