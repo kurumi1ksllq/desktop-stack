@@ -1,6 +1,8 @@
 # 液态玻璃（纯 CSS）
 
 > 本文件是本仓库玻璃部分的完整说明。README 只保留总目录与选型表。
+>
+> **导航**：[README](../README.md) · [技术栈施工图 STACK.md](STACK.md) · 本文
 
 三层结构：`.glass-page`（背景，必须有内容可折）→ `.glass-stage`（对比度放大层）→ `.glass`（玻璃本体）。
 

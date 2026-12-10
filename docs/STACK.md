@@ -121,11 +121,15 @@
   **`dashersw` 那条随 `refraction.ts` 一起删了**，代码已不在仓库里；
   `guanmo-ai/ui-moments` 仍在用（§4.4），继续按 MIT 署名。
 
+> 玻璃的原理、参数全表、七个坑、无障碍处理，见 **[GLASS.md](GLASS.md)**；样式文件本身是 `styles/liquid-glass.css`。
+
 ### 2.3 样式
 
 - Tailwind CSS v4（4.3.5），CSS 变量配置，无 `tailwind.config.ts`。
 - monorepo 必做：应用 CSS 里 `@source "../../packages/ui/src";`。
-- 引入顺序固定：**先 shadcn 变量，再 `glass.css`**（后者有 `var(--radius-lg, 1rem)` 这类回落值，放前面会被覆盖）。
+- 引入顺序固定：**先 shadcn 变量，再 `liquid-glass.css`**。
+  玻璃只用 `--glass-*` 前缀的变量，与 shadcn 的 `--radius` / `--border` 零撞名（已逐行核过），所以顺序影响的只是 Tailwind 的基础变量何时就位，不涉及互相覆盖。
+  细节见 **[GLASS.md](GLASS.md)**。
 
 ### 2.4 路由 / 状态 / 表单
 
