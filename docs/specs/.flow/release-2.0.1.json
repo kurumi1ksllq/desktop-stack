@@ -1,0 +1,28 @@
+{
+  "issue": "release-2.0.1",
+  "pr": null,
+  "title": "发布 2.0.1：仓库改成自包含施工图后的补丁版",
+  "tier": "standard",
+  "tierReason": "只改版本号，但触发点是 v2.0.0 tag 之后又合了 5 个 PR（release-check 在正常报警），按 docs/release.md 走 patch。",
+  "branch": "chore-release-2.0.1",
+  "createdAt": "2026-12-10T14:10:00+08:00",
+  "relatesTo": [27, 51, 53],
+  "stages": [
+    { "id": "intent", "status": "done", "note": "用户「改版本号吧」。范围：bump + release-check 转绿 + 打 tag；不涉及行为改动。" },
+    { "id": "issue", "status": "done", "note": "发布动作不单开 issue；依据 docs/release.md 的 patch 规则。" },
+    { "id": "branch", "status": "done", "note": "chore-release-2.0.1，从 main 18e5bd8 切出。" },
+    { "id": "tdd", "status": "done", "note": "判据是 release-check / pack-check / verify 三条脚本；bump 前 release-check 红（版本号落后于头部），bump 后转绿。" },
+    { "id": "pr", "status": "pending" },
+    { "id": "ci", "status": "pending" },
+    { "id": "review", "status": "pending" },
+    { "id": "merge", "status": "pending", "note": "等用户口令。" }
+  ],
+  "scope": [
+    "package.json: 2.0.0 -> 2.0.1"
+  ],
+  "changes": [],
+  "verification": {
+    "before": "release-check 报『v2.0.0 已经打在 e68958d 上，但 HEAD 是 18e5bd8 —— 请先 bump』",
+    "rootCause": "v2.0.0 之后又合了 #46 #47 #48 #50 #52 #54 共 6 个 PR，版本号没跟上"
+  }
+}
