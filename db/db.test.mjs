@@ -61,12 +61,23 @@ function ensureLink() {
   }
 }
 
+/**
+ * 找一种能真的跑起来的包管理器装依赖。
+ * 优先 npm（Node 自带，CI 一定有），退回 pnpm；都没有就明确报错。
+ * 注意绕开 Windows 上的 npm.cmd（Node 20+ 不允许 execFileSync 直接执行 .cmd）。
+ */
+function npmCommand() {
+  if (process.env.DESKTOP_STACK_PM === 'pnpm') return { cmd: 'pnpm', args: ['add'] };
+  return { cmd: 'npm', args: ['install', '--no-audit', '--no-fund'] };
+}
+
 function ensureDrizzle() {
   ensureLink();
   const found = resolveDrizzle();
   if (found) return found;
 
-  console.log('[db-test] 没找到 drizzle-orm，在 db/.deps/ 临时安装一份…');
+  const { cmd, args } = npmCommand();
+  console.log(`[db-test] 没找到 drizzle-orm，在 db/.deps/ 用 ${cmd} 临时安装一份…`);
   mkdirSync(depsDir, { recursive: true });
   const pkgPath = join(depsDir, 'package.json');
   if (!existsSync(pkgPath)) {
@@ -77,7 +88,7 @@ function ensureDrizzle() {
     );
   }
 
-  const r = spawnSync('pnpm', ['add', 'drizzle-orm@0.45.4'], {
+  const r = spawnSync(cmd, [...args, 'drizzle-orm@0.45.4'], {
     cwd: depsDir,
     encoding: 'utf8',
     stdio: 'pipe',
@@ -85,8 +96,9 @@ function ensureDrizzle() {
   });
   if (r.status !== 0) {
     throw new Error(
-      '装 drizzle-orm 失败：\n' + String(r.stderr || r.stdout || r.error?.message || '').slice(0, 800) +
-        '\n  在 db/.deps/ 下手动跑一次 `pnpm add drizzle-orm@0.45.4` 后重试。',
+      `装 drizzle-orm 失败（${cmd} ${r.error ? r.error.code : 'exit=' + r.status}）：\n` +
+        String(r.stderr || r.stdout || r.error?.message || '').slice(0, 800) +
+        '\n  在 db/.deps/ 下手动跑一次 `npm install drizzle-orm@0.45.4` 后重试。',
     );
   }
 

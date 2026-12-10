@@ -440,7 +440,7 @@ node scripts/verify.selftest.mjs
 # 期望：[selftest] OK — 30 条规则全部有用例，37 个注入用例全部被拦住
 
 # 1b'. db.ts 自测（真实 node:sqlite + 真实 drizzle-orm，见 issue #57）
-#      首次会自己在 db/.deps 装一份 drizzle-orm（本仓库不是应用，不声明运行时依赖）
+#      首次会用 npm 在 db/.deps 装一份 drizzle-orm（本仓库不是应用，不声明运行时依赖）
 node db/db.test.mjs
 # 期望：[db-test] OK — N 条判据全部通过
 
