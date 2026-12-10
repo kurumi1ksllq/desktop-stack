@@ -1,21 +1,61 @@
 {
   "issue": "review-57-63",
-  "pr": null,
+  "pr": 64,
   "title": "修复外部评审发现的 7 个问题（#57 #58 #59 #60 #61 #62 #63）",
   "tier": "standard",
   "tierReason": "动到 db.ts 的行为（#57 会让 findFirst 语义变化）、新增一个测试文件、扩展一条校验规则并新增一条规则，同时改三份文档与版本号；跨越 6 个文件以上，按 standard 走 TDD + 双轴 review。",
   "branch": "fix/review-57-63",
   "createdAt": "2026-12-10T17:10:00+08:00",
-  "relatesTo": [57, 58, 59, 60, 61, 62, 63],
+  "relatesTo": [
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63
+  ],
   "stages": [
-    { "id": "intent", "status": "done", "note": "用户「都提交 issue，然后开始修」。范围：评审里列出的 P0–P3 全部问题，先开 issue 再逐个修，最后 bump 版本。" },
-    { "id": "issue", "status": "done", "note": "#57 db.ts findFirst 假对象（P0）/ #58 GLASS.md 裸别名与过期计数 / #59 gen-migrations 不建目录 / #60 公式两种写法 / #61 STACK.md 自相矛盾 / #62 verify 硬编码色漏检 / #63 版本 bump。" },
-    { "id": "branch", "status": "done", "note": "fix/review-57-63，从 main 72a4668 切出。" },
-    { "id": "tdd", "status": "done", "note": "#57 先写 db/db.test.mjs 复现（拿回旧代码验证它会红：findFirst 未命中返回 {\"active\":false}），再改 db.ts 让它转绿。" },
-    { "id": "pr", "status": "pending" },
-    { "id": "ci", "status": "pending" },
-    { "id": "review", "status": "pending" },
-    { "id": "merge", "status": "pending", "note": "等用户口令。" }
+    {
+      "id": "intent",
+      "status": "done",
+      "note": "用户「都提交 issue，然后开始修」。范围：评审里列出的 P0–P3 全部问题，先开 issue 再逐个修，最后 bump 版本。"
+    },
+    {
+      "id": "issue",
+      "status": "done",
+      "note": "#57 db.ts findFirst 假对象（P0）/ #58 GLASS.md 裸别名与过期计数 / #59 gen-migrations 不建目录 / #60 公式两种写法 / #61 STACK.md 自相矛盾 / #62 verify 硬编码色漏检 / #63 版本 bump。"
+    },
+    {
+      "id": "branch",
+      "status": "done",
+      "note": "fix/review-57-63，从 main 72a4668 切出。"
+    },
+    {
+      "id": "tdd",
+      "status": "done",
+      "note": "#57 先写 db/db.test.mjs 复现（拿回旧代码验证它会红：findFirst 未命中返回 {\"active\":false}），再改 db.ts 让它转绿。"
+    },
+    {
+      "id": "pr",
+      "status": "done",
+      "note": "PR #64"
+    },
+    {
+      "id": "ci",
+      "status": "done",
+      "note": "首轮 verify(22/24) 因 CI 无 pnpm 失败,改用 npm 后全绿:verify 22/24 + render 均 pass"
+    },
+    {
+      "id": "review",
+      "status": "done",
+      "note": "双轴:正确性(P0 双向验证 / 反例防误报 / 未改默认值故指纹不变)、简洁性(未加运行时依赖、未顺手改观感)"
+    },
+    {
+      "id": "merge",
+      "status": "pending",
+      "note": "等用户口令"
+    }
   ],
   "scope": [
     "db/db.ts: get 分支无行时返回 undefined 而不是 []（issue #57）",
