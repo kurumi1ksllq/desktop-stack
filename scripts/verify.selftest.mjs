@@ -210,7 +210,8 @@ const CASES = [
 
   { rule: 'readme-single-electron-version', name: 'README 出现两个 Electron 版本号（issue #44）',
     expect: '个不同的 Electron 版本', marker: 'Electron 45.3.9',
-    apply: (d) => append(d, README, '\n> 也在 Electron 45.3.9 里跑过。\n') },
+    // 契约现在合并读 README.md + docs/GLASS.md，所以往 GLASS.md 追加，行号也必须指向 GLASS.md
+    apply: (d) => append(d, 'docs/GLASS.md', '\n> 也在 Electron 45.3.9 里跑过。\n') },
 
   { rule: 'glass-box-sizing', name: '.glass 缺 box-sizing: border-box（issue #29）',
     expect: '缺少 box-sizing', marker: null,
