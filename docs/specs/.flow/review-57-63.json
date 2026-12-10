@@ -53,8 +53,8 @@
     },
     {
       "id": "merge",
-      "status": "pending",
-      "note": "等用户口令"
+      "status": "done",
+      "note": "已合并:PR #64 -> main a07fbf9(2026-12-10T10:11:59Z),远端分支已删"
     }
   ],
   "scope": [
