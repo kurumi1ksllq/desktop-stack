@@ -1,0 +1,52 @@
+{
+  "issue": 51,
+  "pr": 52,
+  "title": "README 缺「作为完整技术栈使用」一节；run-electron.ps1 在 PowerShell 5.1 下语法解析失败",
+  "tier": "standard",
+  "tierReason": "改 README、新增一个检查脚本、修 .ps1 编码，并接进 CI；且根因是编码层面的隐蔽缺陷，需要实测取证。",
+  "branch": "issue-51-stack-docs-and-ps7",
+  "createdAt": "2026-12-10T05:20:00+08:00",
+  "urls": { "issue": "https://github.com/kurumi1ksllq/desktop-stack/issues/51", "pr": "https://github.com/kurumi1ksllq/desktop-stack/pull/52" },
+  "stages": [
+    { "id": "intent", "status": "done", "note": "用户要「把 desktop-stack 变成可直接用的技术选型仓库，两处都改」。" },
+    { "id": "issue", "status": "done", "note": "issues/51。" },
+    { "id": "branch", "status": "done", "note": "issue-51-stack-docs-and-ps7，从 main f9fef7e 切出。" },
+    { "id": "tdd", "status": "done", "note": "先写 ps-parse-check.mjs 并确认红（PS5.1 在 L141 失败），再改编码转绿；另有一个反向验证（去掉 BOM 必须红）。" },
+    { "id": "pr", "status": "done", "note": "pull/52" },
+    { "id": "ci", "status": "done", "note": "verify(22)/(24)=pass、render=pass（run 48407718158）；ps-parse-check 在 CI 上 SKIP 5.1（Linux 无 powershell.exe）" },
+    { "id": "review", "status": "done", "note": "效果轴：4 个门禁全绿 + BOM 反向验证；文档轴：README §0.5 与定稿 §2.2 口径一致" },
+    { "id": "merge", "status": "pending", "note": "等用户口令。" }
+  ],
+  "scope": [
+    "README.md: 新增 §0.5「这个仓库在技术栈里的位置」——各层选型表 + ui-kit 是前身 + GPL 提示",
+    "scripts/run-electron.ps1: 加 UTF-8 BOM",
+    "scripts/ps-parse-check.mjs（新增）: 编码契约（含非 ASCII 必须带 BOM）+ PS7/PS5.1 双解析器解析",
+    "package.json: 加 check:ps 脚本",
+    ".github/workflows/verify.yml: verify job 加这一步"
+  ],
+  "changes": [
+    {
+      "at": "review",
+      "what": "最初的判断是「PowerShell 7 下解析失败」",
+      "reason": "实测 PS7 解析通过、PS5.1 才失败。原文写错了，已更正为 5.1。"
+    },
+    {
+      "at": "review",
+      "what": "根因排查走了三条错路：GBK 行尾反斜杠续行、孤立 token、渲染问题；最后定位到「GBK 双字节配对吞掉紧跟的 ASCII 字符」",
+      "reason": "写了个按 GBK 字节配对的模拟器（check-gbk-eat）才看出来：UTF-8 中文第三字节落在 GBK 尾字节范围内，会吞掉后面那个 ASCII 字符 —— 实测 `CreateProcessW` 的 `W` 被吃掉，C# 编译失败，整份脚本解析崩。"
+    }
+  ],
+  "verification": {
+    "psParseBefore": "PS7 PASS / PS5.1 FAIL（L141 Unexpected token ')'、L178 字符串缺少终止符）",
+    "psParseAfter": "PS7 PASS / PS5.1 PASS",
+    "bomRedProof": "去掉 BOM 后 ps-parse-check 重新变红（2 处问题），恢复后绿",
+    "grepEvidence": "按 GBK 解码模拟：被吞 ASCII 字符 6 处，其中 L156 的 `W` 在 `CreateProcessW` 里（代码，非注释）—— 这才是崩溃点",
+    "verify": "PASS（29 条规则）",
+    "probeElectron": "✅ 已实测：Electron 45.3.3 内 node:sqlite 可用（Node 24.22.3）；玻璃渲染通过（pillBox 320×100、backdrop-filter、contrast(3) 全部生效，开/关对照图可辨）",
+    "rootCauseOfCrash": "%APPDATA%\\Electron 默认 profile 坏了导致 whenReady 前恒定崩溃；加 --user-data-dir 立刻正常 —— 已写成 README 坑 C",
+    "notVerified": [
+      "没有在真机上完整跑一遍 run-electron.ps1 的截图分支（探针是另一份 main.js，走通了）",
+      "CI 是 Linux，没有 PowerShell 5.1；ps-parse-check 在 CI 上会 SKIP 5.1，只测 PS7 与编码契约"
+    ]
+  }
+}

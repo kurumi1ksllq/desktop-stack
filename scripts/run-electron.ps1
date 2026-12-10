@@ -1,4 +1,4 @@
-# 在 Electron 里渲染 examples/glass-demo.html 并截图 —— 可选的截图探针
+﻿# 在 Electron 里渲染 examples/glass-demo.html 并截图 —— 可选的截图探针
 #
 # 用法（在仓库根目录）：
 #   .\scripts\run-electron.ps1 -ElectronDir 'C:\path\to\electron\dist'

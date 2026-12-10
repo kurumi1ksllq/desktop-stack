@@ -33,6 +33,36 @@
 
 ---
 
+## 0.5 这个仓库在「技术栈」里的位置
+
+**先说清一件事，免得误读：`ui-kit` 是这个仓库的前身，不是隔壁项目。**
+
+仓库原名 `ui-kit`，是一个 React 组件库（`LiquidGlass` 组件 + SVG `feDisplacementMap` 折射引擎 + 弹簧物理）。
+2026-12-08 起改成纯 CSS 技术栈仓库，旧 npm 包内容全部移除（详见文末「附：从旧 ui-kit 迁移」）。
+所以「ui-kit 的折射方案」和「本仓库的纯 CSS 方案」是**同一个项目的两个阶段**，不是两个可选方案 ——
+前者已被本文档 §8 实测否掉。
+
+**本项目要搭一个 Windows 桌面应用时，各层选型如下**（本仓库只负责其中「玻璃视觉 + 校验方法」那一块）：
+
+| 层 | 选型 | 在本仓库 |
+|---|---|---|
+| 桌面壳 | Electron 45.x（内置 Node 24.x），锁小版本、季度升 | 只记录环境坑（§7） |
+| 构建 | Vite 8 + vite-plugin-electron | — |
+| 渲染 | React 19 + TypeScript 7 | — |
+| 路由 | React Router 8 Data Mode（`createHashRouter`，生产走 `file://`） | — |
+| 样式 | Tailwind v4 + shadcn/ui | **本仓库：`styles/liquid-glass.css`** |
+| 数据 | `node:sqlite` 跑在独立 utilityProcess + Drizzle `sqlite-proxy` | 只记录「Electron 内可用」的实测 |
+| 测试 | Vitest（主门）+ Playwright 冒烟 + Biome + `tsc --noEmit` | **本仓库：CDP + 亮度指纹 + 反向自测这一套方法** |
+| 打包 | electron-builder 26.x，仅 Windows x64，不接自动更新 | — |
+
+> 完整的选型定稿（含安全基线、启动顺序、数据层边界、动效策略、开工验证清单）在工作区的
+> `技术栈定稿.md`。本仓库是其中「玻璃怎么做 + 怎么证明它真的渲染了」的执行部分。
+
+**关于许可证**：本仓库是 **GPL-2.0**（上游 `yzrt` 是 GPL-2.0，衍生作品不能改用 MIT）。
+把它抄进你的产品意味着你的产品也要 GPL-2.0。要闭源就得换方案或自己重写这套 CSS。
+
+---
+
 ## 1. 三条命令跑起来
 
 ```bash
@@ -327,7 +357,7 @@ c' = clamp(contrast × brightness × c − 0.5 × contrast + 0.5, 0, 1)
 
 ---
 
-## 7. 在 Electron 里跑的两个环境坑
+## 7. 在 Electron 里跑的三个环境坑
 
 ### 坑 A：`ELECTRON_RUN_AS_NODE=1` 让 Electron 进 Node 模式
 
@@ -373,6 +403,36 @@ await win.webContents.capturePage({ x: 0, y: 0, width: W, height: H });  // ✅ 
 
 ---
 
+### 坑 C：Electron 起了就崩（`0xC0000005`）—— 先换 `--user-data-dir`
+
+**实测（2026-12-10，Electron 45.x / Windows x64）**：一个最小的 app
+（`app.whenReady()` → `BrowserWindow` → 载入 `data:` URL）在本机**恒定崩溃**，
+WER 记录 6 次偏移全部相同：`0xC0000005 @ 0x7f25c2b`。
+
+排查了一整轮才发现和 Electron 无关：
+
+| 试过 | 结果 |
+|---|---|
+| 换一个更老的大版本做对照（v40.x） | 崩在**同一处** → 不是 45 的回归 |
+| `--no-sandbox` / `--disable-gpu` / `--single-process` / `--no-zygote` / `--in-process-gpu` | 全崩 |
+| 绕过 `crashReporter.start()` | 还是崩 |
+| 干净环境块（绕开坑 A 的 `ELECTRON_RUN_AS_NODE`） | 还是崩 |
+| **加 `--user-data-dir=<新目录>`** | **立刻正常，exitCode=0** |
+
+**根因**：`%APPDATA%\Electron` 这个**默认 profile 坏了**。Electron 在初始化 Chromium
+用户数据目录时读到了坏状态，然后在 `whenReady()` 之前就挂了 —— 崩得太早，
+所以看起来像"起不来"，实际是"卡在 profile 上"。
+
+**解法**：
+
+```powershell
+electron . --user-data-dir="$env:TEMP\my-app-debug"
+```
+
+或者在你的 app 里，测试/CI 场景显式设 `app.setPath('userData', <临时目录>)`。
+
+> 同一次实测还顺带复现了**坑 B**：`capturePage()` 不带 region 在 Electron 45.x 上
+> 依然抛 `UnknownVizError`，传 `{ x, y, width, height }` 就好了。
 ## 8. 为什么不用 SVG `feDisplacementMap`
 
 旧方案（ui-kit 的 `refraction.ts`）用 `feDisplacementMap` 烘焙位移贴图，理论上能做到真折射。实测在本机：

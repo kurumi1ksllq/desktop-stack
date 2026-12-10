@@ -37,6 +37,8 @@ jobs:
       - run: node scripts/release-check.selftest.check.mjs
       # 真打一次包，确认 tarball 里有 scripts 注册的那些文件（issue #37）
       - run: node scripts/pack-check.mjs
+      # .ps1 的编码与跨版本解析（issue #51）：无 BOM + 中文会让 5.1 吞字符
+      - run: node scripts/ps-parse-check.mjs
 
   # 真实渲染：断言（主题/对比度/阴影/溢出/临时目录）+ 预览图指纹
   # 没有这一步，preview/glass-demo.png 会静默过期（issue #20）
