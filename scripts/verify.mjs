@@ -117,7 +117,7 @@ const KNOWN_PROPERTIES = new Set([
 ]);
 const VENDOR = /^-(webkit|moz|ms|o)-/;
 
-const REQUIRED = ['styles/liquid-glass.css', 'examples/glass-demo.html', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md'];
+const REQUIRED = ['styles/liquid-glass.css', 'examples/glass-demo.html', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'docs/STACK.md', 'docs/GLASS.md', 'db/db.ts', 'db/migrate.ts', 'db/gen-migrations.mjs'];
 const REPO_ONLY = ['preview/glass-demo.png'];
 
 // ---------------------------------------------------------------- 1. 必需文件
@@ -340,12 +340,21 @@ const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, 'utf8')) : {}
 const shipped = Array.isArray(pkg.files) ? pkg.files : [];
 
 if (existsSync(readmePath)) {
-  const readme = readFileSync(readmePath, 'utf8');
+  const readmeOwn = readFileSync(readmePath, 'utf8');
+  // 玻璃细节已搬到 docs/GLASS.md；契约要同时覆盖两个文件，但报错行号必须落在各自的文件里
+  const glassDocPath = join(root, 'docs/GLASS.md');
+  const glassDoc = existsSync(glassDocPath) ? readFileSync(glassDocPath, 'utf8') : '';
+  const readme = readmeOwn + "\n" + glassDoc;
+  /** 契约里一处偏移 → 它实际落在哪个文件、哪一行 */
+  const readmeToFile = (index) => index < readmeOwn.length
+    ? { file: README_REL, line: lineOf(readmeOwn, index) }
+    : { file: 'docs/GLASS.md', line: lineOf(glassDoc, index - readmeOwn.length - 1) };
 
   // 行数声明没有单一来源，直接禁掉
   const claims = readme.match(/\d+\s*行/g) || [];
   if (claims.length) {
-    fail('readme-no-line-counts', README_REL, lineOf(readme, readme.search(/\d+\s*行/)),
+    const loc = readmeToFile(readme.search(/\d+\s*行/));
+    fail('readme-no-line-counts', loc.file, loc.line,
       `${claims.length} 处行数声明（${[...new Set(claims)].join(', ')}），请删掉具体数字`);
   }
 
@@ -357,12 +366,14 @@ if (existsSync(readmePath)) {
     if (/^https?:/i.test(src)) continue;
     const rel = src.replace(/^\.\//, '');
     if (!existsSync(join(root, rel))) {
-      fail('readme-image-exists', README_REL, lineOf(readme, im.index), `图片不存在：${rel}`);
+      const locIm = readmeToFile(im.index);
+      fail('readme-image-exists', locIm.file, locIm.line, `图片不存在：${rel}`);
       continue;
     }
     const inPackage = shipped.some((f) => rel === f || rel.startsWith(f.replace(/\/$/, '') + '/'));
     if (!inPackage) {
-      fail('readme-image-shipped', README_REL, lineOf(readme, im.index),
+      const locShip = readmeToFile(im.index);
+      fail('readme-image-shipped', locShip.file, locShip.line,
         `图片 ${rel} 不在 package.json 的 files 里，发布后会指向不存在的文件（用绝对 URL 或加进 files）`);
     }
   }
@@ -374,7 +385,8 @@ if (existsSync(readmePath)) {
     // 报「第一个跟别人不一样」的那一处，而不是简单报第一处 —— 否则行号指不到真正该改的行
     const first = evMatches[0][1];
     const odd = evMatches.find((m) => m[1] !== first) ?? evMatches[1];
-    fail('readme-single-electron-version', README_REL, lineOf(readme, odd.index),
+    const locEv = readmeToFile(odd.index);
+    fail('readme-single-electron-version', locEv.file, locEv.line,
       `README 里出现了 ${evVersions.length} 个不同的 Electron 版本（${evVersions.join(' / ')}），验证环境只能有一个口径`);
   }
 }
