@@ -315,13 +315,14 @@ GSAP（翻转要收费 Flip 插件、授权非纯 MIT）、React Spring（与 mo
 
 ### ① 数据库能不能用（**已实测通过**）
 
-> **2026-12-10 实测通过**：Electron 45.3.3 主进程内 `require('node:sqlite')` 建表/插入/查询全部走通，
+> **版本口径**：本文档里的实测记录写的是**当时跑出来的版本**，不是现在的选型锁定版本。
+> 两者不同是正常的，不要为了「看起来一致」去改实测记录里的数字 —— 那会伪造证据。
+> 选型锁定版本只看 §6 末尾「版本已核实」那一行。
+>
+> **2026-12-10 实测通过**：当时为 Electron 45.3.3，主进程内 `require('node:sqlite')` 建表/插入/查询全部走通，
 > `{ ok: true, detail: { v: "ok" } }`。运行时是 **Node 24.22.3 / Chrome 156.0.8078.100** ——
 > 印证了 §3.3③ 的判断：开发机 Node 与 Electron 内置 Node **确实是两个运行时**，不能拿开发机跑通当结论。
 > 下面这段探针建议在你的开发机上复跑一次（Electron GUI 起不来的排查见 §7-②）。
-
-```js
-// electron scripts/probe-sqlite.cjs —— 必须在 Electron 内跑，不能用普通 Node 进程代替
 
 ```js
 // electron scripts/probe-sqlite.cjs —— 必须在 Electron 内跑，不能用普通 Node 进程代替
@@ -342,7 +343,7 @@ app.whenReady().then(() => {
 
 ### ② 液态玻璃能不能渲染（**已实测通过**）
 
-> **2026-12-10 实测通过**（Electron 45.3.3 / Chrome 156.0.8078.100 / Node 24.22.3 / Windows x64）：
+> **2026-12-10 实测通过**（当时为 Electron 45.3.3 / Chrome 156.0.8078.100 / Node 24.22.3 / Windows x64；版本口径见 §7-①）：
 >
 > ```json
 > "glassStyle": {
@@ -362,7 +363,7 @@ app.whenReady().then(() => {
 > **`%APPDATA%\Electron` 这个默认 profile 坏了**，不是版本、不是沙箱、不是编码。
 > 症状：`app.whenReady()` 之前 `0xC0000005 @ 0x7f25c2b`，6 次偏移完全相同。
 > 解法：**加 `--user-data-dir=<新目录>`**，立刻正常。
-> 顺带复现了本文档 §7-② 的坑 B：`capturePage()` 不带 region 抛 `UnknownVizError`（Electron 45.3.3 依然如此）。
+> 顺带复现了本文档 §7-② 的坑 B：`capturePage()` 不带 region 抛 `UnknownVizError`（当时为 Electron 45.3.3，至今未变）。
 
 
 铺一张有明暗变化的背景（网格 / 渐变 / 图片），放一个 `.glass`。**看不到边缘明暗过渡 = 效果没起来**。排查顺序：
@@ -373,7 +374,7 @@ app.whenReady().then(() => {
 4. **玻璃内的文字色是否真的经过了 `contrast()` 的重新映射**——见 §2.2 的文字色公式；
 5. 计算样式确认：`getComputedStyle(el).backdropFilter` 应是 `blur(2px)`，`getComputedStyle(stage).filter` 应是 `contrast(3)`。
 
-> 下面这份是本仓库在 Electron 45.3.3 内实测到的取值，可直接对照：
+> 下面这份是本仓库实测到的取值（当时为 Electron 45.3.3，版本口径见 §7-①），可直接对照：
 
 ```json
 { "pillBox": [366, 81, 320, 100], "backdrop": "blur(2px)", "stageFilter": "contrast(3)",
@@ -432,7 +433,7 @@ pnpm build && electron-builder --dir
 | # | 未确认的事 | 风险 | 怎么验 |
 |---|---|---|---|
 | ~~V1~~ | ~~`.lg` 自带背景可能挡住折射~~ | ✅ **已失效**：纯 CSS 方案没有 `attachLiquidGlass`，也没有"挂折射的容器"这一层 | 无 |
-| ~~V6~~ | ~~db.ts 全场景未复跑~~ | ✅ **已实测（2026-12-10）**：Electron 45.3.3 内 `node:sqlite` 建表/插入/查询全通，内置 Node 是 **24.22.3**。`db.ts` 的 Drizzle 桥接本身仍建议复跑一次 | 无（`node:sqlite` 这一层已排除） |
+| ~~V6~~ | ~~db.ts 全场景未复跑~~ | ✅ **已实测（2026-12-10，当时为 Electron 45.3.3）**：`node:sqlite` 建表/插入/查询全通，内置 Node 是 **24.22.3**。`db.ts` 的 Drizzle 桥接本身仍建议复跑一次 | 无（`node:sqlite` 这一层已排除） |
 | ~~V7~~ | ~~版本号真实性~~ | ✅ **已核实（2026-12-10）**：全部版本在 npm 上存在，TS 7.0.2 的 `tsc --noEmit` 通过真实组合；详见 §6 | ~~开工先 `pnpm view`~~ |
 | ~~V10~~ | ~~玻璃折射观感未见真机复核~~ | ✅ **已失效**：折射方案已被 desktop-stack 实测否掉并弃用，现用纯 CSS（有截图 + 渲染门禁）。见 §2.2 | 无 |
 

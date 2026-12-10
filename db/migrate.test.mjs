@@ -1,7 +1,11 @@
 /**
  * migrate.ts 的自测：在真实 node:sqlite 上跑，覆盖四个关键行为。
  *
- *   node scripts/migrate.test.mjs
+ *   node db/migrate.test.mjs
+ *
+ * 由 CI 直接调用（.github/workflows/verify.yml）。
+ * 不挂到 package.json 的 scripts 下：本仓库不是 npm 包，db/ 也不在 files 里，
+ * 挂了反而会让 verify 的 scripts-files-consistency 报错。
  *
  * 判据（全部是公开行为，不测内部实现）：
  *   1. 首次执行：全部 applied
