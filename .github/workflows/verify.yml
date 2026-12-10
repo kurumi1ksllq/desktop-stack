@@ -32,6 +32,10 @@ jobs:
       # 迁移器自测（issue #56）：8 条判据跑在真实 node:sqlite 上。
       # 以前这个文件只存在于仓库里、从没接线到任何自动化 —— 一个没人跑的好测试等于不存在。
       - run: node db/migrate.test.mjs
+      # db.ts 自测（issue #57）：真实 node:sqlite + 真实 drizzle-orm。
+      # 锁住 findFirst 查无记录必须返回 undefined（修之前返回一行假对象）。
+      # 这个测试自己用 pnpm 在 db/.deps 装 drizzle-orm —— 本仓库不是应用，不声明运行时依赖。
+      - run: node db/db.test.mjs
       # 自测：逐条注入违规，确认每条规则真的会红、且报错行号指得准
       - run: node scripts/verify.selftest.mjs
       # 发布检查的自测：临时 git 仓库里造 7 个场景（含 shell 注入载荷）

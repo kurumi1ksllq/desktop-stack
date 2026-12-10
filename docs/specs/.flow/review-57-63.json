@@ -1,0 +1,54 @@
+{
+  "issue": "review-57-63",
+  "pr": null,
+  "title": "修复外部评审发现的 7 个问题（#57 #58 #59 #60 #61 #62 #63）",
+  "tier": "standard",
+  "tierReason": "动到 db.ts 的行为（#57 会让 findFirst 语义变化）、新增一个测试文件、扩展一条校验规则并新增一条规则，同时改三份文档与版本号；跨越 6 个文件以上，按 standard 走 TDD + 双轴 review。",
+  "branch": "fix/review-57-63",
+  "createdAt": "2026-12-10T17:10:00+08:00",
+  "relatesTo": [57, 58, 59, 60, 61, 62, 63],
+  "stages": [
+    { "id": "intent", "status": "done", "note": "用户「都提交 issue，然后开始修」。范围：评审里列出的 P0–P3 全部问题，先开 issue 再逐个修，最后 bump 版本。" },
+    { "id": "issue", "status": "done", "note": "#57 db.ts findFirst 假对象（P0）/ #58 GLASS.md 裸别名与过期计数 / #59 gen-migrations 不建目录 / #60 公式两种写法 / #61 STACK.md 自相矛盾 / #62 verify 硬编码色漏检 / #63 版本 bump。" },
+    { "id": "branch", "status": "done", "note": "fix/review-57-63，从 main 72a4668 切出。" },
+    { "id": "tdd", "status": "done", "note": "#57 先写 db/db.test.mjs 复现（拿回旧代码验证它会红：findFirst 未命中返回 {\"active\":false}），再改 db.ts 让它转绿。" },
+    { "id": "pr", "status": "pending" },
+    { "id": "ci", "status": "pending" },
+    { "id": "review", "status": "pending" },
+    { "id": "merge", "status": "pending", "note": "等用户口令。" }
+  ],
+  "scope": [
+    "db/db.ts: get 分支无行时返回 undefined 而不是 []（issue #57）",
+    "db/db.test.mjs: 新增，9 条判据，首次自动在 db/.deps 装 drizzle-orm",
+    "db/gen-migrations.mjs: 写文件前 mkdirSync 建输出目录（issue #59）",
+    "docs/GLASS.md: §3 示例改用 --glass-* 真名、§4 统一公式、§10 计数更新（#58 #60）",
+    "docs/STACK.md: §9 第 5 条删掉「现状没事务」（#61）",
+    "scripts/verify.mjs: 新增 demo-no-hardcoded-color 规则，覆盖 rgba()/hsl()/hex（#62）",
+    "scripts/verify.selftest.mjs: 新增 3 个用例（2 正 1 反例）（#62）",
+    "examples/glass-demo.html: 清掉写死的 box-shadow rgba（#62）",
+    "styles/liquid-glass.css: 新增 --glass-arrow-shadow、注释改用规范公式（#60 #62）",
+    ".github/workflows/verify.yml: 接线 db/db.test.mjs",
+    "package.json: 2.0.1 -> 2.0.2（#63）"
+  ],
+  "changes": [
+    {
+      "issue": 57,
+      "before": "case 'get': return { rows: row ?? [] }",
+      "after": "case 'get': return { rows: row === undefined ? undefined : row }",
+      "why": "drizzle sqlite-proxy 把 rows 本身当那一行映射，空数组会变成一行字段全 undefined 的假对象，findFirst 对「查无记录」返回假对象而不是 undefined。"
+    },
+    {
+      "issue": 60,
+      "note": "规范形式 c' = clamp((B·c − 0.5)·contrast + 0.5, 0, 1)，默认值下化简为 2.7c − 1。旧写法把它当成另一条公式并列给出，调参时会对不上。"
+    },
+    {
+      "issue": 62,
+      "note": "新增的 demo-no-hardcoded-color 与旧的 demo-no-hardcoded-text-color 并存：后者报错话术更具体（指 --glass-text），前者兜住 box-shadow/background 里的字面颜色。"
+    }
+  ],
+  "verification": {
+    "before": "node scripts/verify.mjs 绿，但 examples/glass-demo.html 里 box-shadow:0 0 6px rgba(0,0,0,.3) 一路绿灯；db.ts 的 findFirst 查无记录返回 {\"active\":false}",
+    "after": "verify 30 条规则全过；selftest 30 条规则 37 个用例全过；db.test 9 条判据全过（把 db.ts 改回旧代码时 1 条 FAIL）；gen-migrations 在无 src/db 时成功生成",
+    "rootCause": "db.ts 的「空结果」实测只覆盖了 select()（走 all 分支），findFirst（走 get 分支）从未被测；verify 的颜色规则只匹配 `color: #hex` 这一个窄形态。"
+  }
+}

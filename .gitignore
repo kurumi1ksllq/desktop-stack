@@ -9,3 +9,6 @@ node_modules/
 
 # 渲染门禁的临时产物（scripts/shot.mjs）
 .render/
+
+# db 自测临时安装的依赖（db/db.test.mjs）
+db/.deps/
