@@ -152,7 +152,7 @@
 | 数据库 | `node:sqlite`（Node 内建） | Node 22.13+ 免 flag；Electron 45 内置 Node 24.23 |
 | 运行位置 | 独立 **utilityProcess** | 同步 API 放主进程会冻界面；handle 不能跨进程，所以整个 DB 进子进程，主进程只转发 |
 | 查询构建 | Drizzle ORM **`sqlite-proxy`** 驱动（0.45.4） | 不能用 `node-sqlite`，理由见 §3.3；1.0 beta 别跟 |
-| 迁移 | `db/migrate.ts`（本仓库 `db/`） | **部分可用**：判重 + checksum 有，**没有事务**，见 §3.3② |
+| 迁移 | `db/migrate.ts`（本仓库 `db/`） | **可用**：判重 + checksum + 每步事务，构建期内联；8 条判据实测通过，见 §3.3② |
 | 小配置 | electron-store | 窗口位置、最近文件；业务数据一律进 SQLite |
 | 日志 | electron-log | **仅主进程 import**，preload 不能引 |
 
