@@ -14,7 +14,7 @@
 |---|---|---|
 | D1 | 本应用**没有远程 API**，全部数据在本地（`node:sqlite`） | §3 |
 | D2 | **无代码签名证书，只做 Windows（x64），不接自动更新** | §7 |
-| D3 | 玻璃面板：顶栏 1 + dock 1 + 卡片若干，同屏折射面 ≤ 8 | §2.2 |
+| D3 | 玻璃面板：顶栏 1 + dock 1 + 卡片若干。**不再有「同屏折射面 ≤ 8」的限制**（那是折射贴图方案的约束，纯 CSS 无烘焙开销）；但每层 `backdrop-filter` 仍要 GPU 合成，同屏几十个会掉帧 | §2.2 |
 
 ---
 
@@ -361,13 +361,20 @@ app.whenReady().then(() => {
 > 顺带复现了本文档 §7-② 的坑 B：`capturePage()` 不带 region 抛 `UnknownVizError`（Electron 45.3.3 依然如此）。
 
 
-根节点铺渐变背景，放一个 `LiquidGlass`。**看不到边缘弯折 = 折射没起来**。排查顺序：
+铺一张有明暗变化的背景（网格 / 渐变 / 图片），放一个 `.glass`。**看不到边缘明暗过渡 = 效果没起来**。排查顺序：
 
-1. 是否 Chromium（Electron 内恒为真）；
-2. 背后有没有内容可折（§2.2 约束②）；
-3. 子元素有没有自己的背景（约束①，注意 V1 的上游 `.lg` 自带背景）；
-4. 位移贴图是否烘焙成功——devtools 里 `document.querySelector('svg[aria-hidden] defs filter')` 应存在，`feImage` 的 `href` 应是 `data:image/png`；
-5. 元素是否真的连进了 DOM（V2，`el.isConnected` 为 false 时会静默跳过）。
+1. **背景是不是纯色**——纯色上玻璃只会变成一块灰方块（§2.2 与 GLASS.md 坑 1）；
+2. **`.glass-stage` 在不在**——`filter: contrast(3)` 是"液态"的来源，没有它只有磨砂；
+3. **`contrast()` 有没有放到玻璃自己身上**——必须放父层，放自己身上会把高光一起放大，发脏；
+4. **玻璃内的文字色是否真的经过了 `contrast()` 的重新映射**——见 §2.2 的文字色公式；
+5. 计算样式确认：`getComputedStyle(el).backdropFilter` 应是 `blur(2px)`，`getComputedStyle(stage).filter` 应是 `contrast(3)`。
+
+> 下面这份是本仓库在 Electron 45.3.3 内实测到的取值，可直接对照：
+
+```json
+{ "pillBox": [366, 81, 320, 100], "backdrop": "blur(2px)", "stageFilter": "contrast(3)",
+  "glassBoxSizing": "border-box", "glassCount": 4, "interactiveTagOk": true }
+```
 
 对照图：本仓库 `preview/glass-demo.png`。
 
@@ -436,8 +443,8 @@ pnpm build && electron-builder --dir
 5. **迁移别在运行时读 `.sql`**——打进 asar 会断；且现状没事务，半截迁移会留在库里（§3.3②）。
 6. **Playwright 别当主质量门**——Electron 支持是 experimental。
 7. **Biome 不等于类型检查**——`tsc` 不能省。
-8. **玻璃同屏 ≤ 8 个**——每个折射面要烘焙一张位移贴图。
-9. **窗口 resize 会重烘焙全部贴图**（`ResizeObserver` + 窗口 `resize`，180ms 防抖）。掉帧时先减折射面，别加防抖时间。
+8. **玻璃不再有「同屏 ≤ 8 个」的限制**——那是折射贴图方案（每个折射面烘焙一张 1400×1400 贴图）的约束。纯 CSS 没有烘焙，但每层 `backdrop-filter` 要 GPU 合成，同屏几十个会掉帧，按实测调整数量。
+9. **窗口 resize 在纯 CSS 方案下不需要任何补偿**——没有贴图要重烘焙，`backdrop-filter` 由合成器跟着尺寸走。掉帧时先减玻璃层数，别加防抖。
 10. **DB 起不来也要开窗口**——5s 超时进降级模式（§3.1）。
 11. **玻璃可能静默不生效**——先打印 `el.isConnected`，别先怀疑 `backdrop-filter`（§8-V2）。
 12. **Electron 起了就崩（`0xC0000005`）先换 `--user-data-dir`**——实测：默认 profile（`%APPDATA%\Electron`）坏了会让 Electron 在 `whenReady()` 之前恒定崩溃，6 次偏移完全相同。换一个新目录立刻正常。别先怀疑版本、沙箱或编码（§7-②）。
