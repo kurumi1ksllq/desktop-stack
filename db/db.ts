@@ -106,7 +106,7 @@ export function createDb<TSchema extends Record<string, unknown>>(
     sql: string,
     params: unknown[],
     method: ProxyMethod,
-  ): Promise<{ rows: unknown[] }> => {
+  ): Promise<{ rows: unknown }> => {
     const stmt = prepare(sql);
     const bound = bind(params);
 
@@ -117,7 +117,12 @@ export function createDb<TSchema extends Record<string, unknown>>(
 
       case 'get': {
         const row = stmt.get(...bound);
-        return { rows: row ?? [] }; // ② 单行数组，不是 [row]
+        // ② 单行数组，不是 [row]。
+        //    查不到行时 node:sqlite 的 get() 返回 undefined —— 必须原样传 undefined，
+        //    不能退化成 []：drizzle 会把 rows 本身当成那一行来映射，
+        //    空数组会变成一行「字段全 undefined」的假对象，
+        //    findFirst() 于是对「查无此记录」返回 { id: undefined, ... } 而不是 undefined（issue #57）。
+        return { rows: row === undefined ? undefined : row };
       }
 
       case 'all':

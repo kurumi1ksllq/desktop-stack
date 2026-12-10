@@ -56,17 +56,18 @@
 
 ```css
 box-shadow:
-  inset 2px -2px 1px -1px rgba(255,255,255,.9),   /* 右下硬高光 */
-  inset -2px 2px 1px -1px rgba(255,255,255,.9),   /* 左上硬高光 */
-  inset 6px -6px 1px -6px rgba(255,255,255,.55),  /* 右下软高光（范围更大） */
-  inset -6px 6px 1px -6px rgba(255,255,255,.55),  /* 左上软高光 */
-  inset 0 0 2px rgba(0,0,0,.8),                   /* 一圈内阴影 */
-  0 4px 8px rgba(0,0,0,.2);                       /* 外投影 */
+  inset 2px -2px 1px -1px var(--glass-rim),        /* 右下硬高光 */
+  inset -2px 2px 1px -1px var(--glass-rim),        /* 左上硬高光 */
+  inset 6px -6px 1px -6px var(--glass-rim-soft),   /* 右下软高光（范围更大） */
+  inset -6px 6px 1px -6px var(--glass-rim-soft),   /* 左上软高光 */
+  inset 0 0 2px var(--glass-inner-shadow),         /* 一圈内阴影 */
+  0 4px 8px var(--glass-outer-shadow);             /* 外投影 */
 ```
 
 - **两对斜对角**（硬 + 软），不是四边对称高光 —— 这是"有厚度"的来源
-- 第 5 个 `inset 0 0 2px rgba(0,0,0,.8)` 制造**凹透镜的暗边**，没有它玻璃会发飘
+- 第 5 个 `inset 0 0 2px var(--glass-inner-shadow)` 制造**凹透镜的暗边**，没有它玻璃会发飘
 - `spread` 用负数（`-1px` / `-6px`）收窄，让高光只出现在边缘
+- 六层全部走变量 —— 暗色主题只覆盖变量，不碰这条规则（§5 暗色段）。上面的 `rgba()` 只是变量在亮色下的默认值
 
 ### 关键 3：`::before` 内圈描边
 
@@ -77,10 +78,10 @@ box-shadow:
   top: 35%;
   left: 50%;
   transform: translateX(-50%);
-  width: calc(var(--w) - 16px);
-  height: calc(var(--h) - 16px);
-  border-radius: var(--r);
-  border: 1px solid rgba(0, 0, 0, 0.9);
+  width: calc(var(--glass-w) - 16px);
+  height: calc(var(--glass-h) - 16px);
+  border-radius: var(--glass-r);
+  border: 1px solid var(--glass-rim-inner);
   filter: blur(8px);
 }
 ```
@@ -94,14 +95,14 @@ box-shadow:
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 501;
-  border-radius: var(--r);
+  z-index: 1;
+  border-radius: var(--glass-r);
   filter: blur(3px);
   background: linear-gradient(
     45deg,
     rgba(255,255,255,.8) 0%,
-    transparent var(--tr),
-    transparent calc(100% - var(--tr)),
+    transparent var(--glass-taper),
+    transparent calc(100% - var(--glass-taper)),
     rgba(255,255,255,.8) 100%
   );
 }
@@ -109,7 +110,7 @@ box-shadow:
 
 两端的白 + 中间透明 + `blur(3px)` → 一条沿对角线的柔和光带。
 
-`--taper` 控制高光长度：`15%` 短（pill）、`25%` 默认、`30%` 长（card）。
+`--glass-taper` 控制高光长度：`15%` 短（pill）、`25%` 默认、`30%` 长（card）。
 
 ---
 
@@ -145,13 +146,21 @@ box-shadow:
 
 ### 文字色为什么是这两个值（issue #28）
 
-父层 `contrast()` 会把文字色**重新映射**，公式是：
+父层 `contrast()` 会把文字色**重新映射**。规范形式只有一个（`c` 为 **sRGB 逐通道**归一化值，0~1）：
 
 ```
-c' = clamp(contrast × brightness × c − 0.5 × contrast + 0.5, 0, 1)
+c' = clamp( (c − 0.5) × contrast + 0.5 , 0, 1 )         ← CSS filter: contrast(K)
 ```
 
-代默认值（contrast 3 / brightness 0.9）就是 `c' = clamp(2.7c − 1, 0, 1)`。所以：
+再叠加 `.glass` 自己的 `filter: brightness(B)`（先于父层生效），合起来是：
+
+```
+c' = clamp( (B·c − 0.5) × contrast + 0.5 , 0, 1 )
+   = clamp( B·contrast·c − 0.5·contrast + 0.5 , 0, 1 )
+```
+
+代默认值（contrast 3 / brightness 0.9）得 `B·contrast = 2.7`、`0.5·contrast − 0.5 = 1`，
+于是化简为 `c' = clamp(2.7c − 1, 0, 1)`。所以：
 
 | 源色 c | 渲染结果 c' | 含义 |
 |---|---|---|
@@ -161,6 +170,10 @@ c' = clamp(contrast × brightness × c − 0.5 × contrast + 0.5, 0, 1)
 
 表里那两个值就是照这条算的：主文字取端点，次要文字取 `#969696`（暗色，渲染后 ≈ `#868686`，对底 6.4:1）
 / `#7f7f7f`（亮色，渲染后 ≈ `#6b6b6b`，对底 5.1:1）。两档之间差 ≈ 3:1，既分得开又都够读。
+
+> **前提**：上式是**逐通道**的近似（两个 filter 都按每通道独立计算），且只对 sRGB 编码值成立。
+> 纯灰（R=G=B）时它精确；彩色会逐通道被夹，色相可能偏移 —— 这正是「品牌色进 stage 会变味」的原因。
+> `scripts/lib/render.mjs` 的 `survive()` 用的是同一式子，不要再另写一种形式（issue #60）。
 
 > **这条把品牌色的路堵死了一半**：任何强调色放进 `.glass-stage` 都会被夹向端点。
 > 想在玻璃里用品牌色，只能把它放在 `.glass-stage` 之外，或者调小 `--glass-contrast`（代价是折射感变弱）。
@@ -420,11 +433,16 @@ desktop-stack/
 ```powershell
 # 1. 仓库自检（零依赖，在任何目录都能跑）
 node scripts/verify.mjs
-# 期望：[verify] OK — 6 个必需文件齐全，27 条规则全部通过
+# 期望：[verify] OK — 11 个必需文件齐全，30 条规则全部通过
 
-# 1b. 自检的自测：27 条规则逐条注入，确认每条都会红、且报错行号指得准
+# 1b. 自检的自测：逐条注入，确认每条都会红、且报错行号指得准
 node scripts/verify.selftest.mjs
-# 期望：[selftest] OK — 27 条规则全部有用例，30 个注入用例全部被拦住
+# 期望：[selftest] OK — 30 条规则全部有用例，37 个注入用例全部被拦住
+
+# 1b'. db.ts 自测（真实 node:sqlite + 真实 drizzle-orm，见 issue #57）
+#      首次会用 npm 在 db/.deps 装一份 drizzle-orm（本仓库不是应用，不声明运行时依赖）
+node db/db.test.mjs
+# 期望：[db-test] OK — N 条判据全部通过
 
 # 1c. 发布前检查（版本号 / tag / 工作区是否自洽）与它的自测
 node scripts/release-check.mjs

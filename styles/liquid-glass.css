@@ -70,16 +70,20 @@
   --glass-ring-color: rgba(255, 255, 255, 0.2);/* .glass-ring 的细描边 */
   --glass-icon-shadow: rgba(102, 102, 102, 0.2);  /* 图标投影 */
   --glass-text-shadow: rgba(102, 102, 102, 0.15); /* 文字投影 */
+  --glass-arrow-shadow: rgba(0, 0, 0, 0.3);       /* 示例页 pill 箭头圆盘的投影 */
 
   /* —— 文字颜色 ——
      必须走变量：.glass 上的 brightness() 会同时压暗里面的文字。
 
-     ⚠ 父层 contrast() 会把文字色重新映射成 c' = clamp(contrast × brightness × c − 1, 0, 1)。
-       取默认值（contrast 3 / brightness 0.9）就是 c' = clamp(2.7c − 1, 0, 1)：
+     ⚠ 父层 contrast() 会把文字色重新映射。规范形式（c 为 sRGB 逐通道 0~1）：
+          c' = clamp( (B·c − 0.5) × contrast + 0.5 , 0, 1 )
+       其中 B = var(--glass-brightness)。取默认值（contrast 3 / B 0.9）化简为
+          c' = clamp(2.7c − 1, 0, 1)：
          c ≤ 0.37 → 纯黑；c ≥ 0.74 → 纯白；只有 0.37~0.74 这一小段是渐变。
        所以「主文字 / 次要文字」两档只有在落进那一小段时才真的分得开 ——
        下面两个值就是按这条算出来的：主文字取端点，次要文字取 0.435（渲染后约 0.175）。
-       想留更多层次，就把 --glass-contrast 调小（代价是折射感变弱）。 */
+       想留更多层次，就把 --glass-contrast 调小（代价是折射感变弱）。
+       完整推导见 docs/GLASS.md §4（issue #60：这里以前另写了一种等价形式）。 */
   --glass-text: #3e3e3e;                       /* 主要文字 → 渲染后纯黑 */
   --glass-text-muted: #7f7f7f;                 /* 次要文字 → 过滤后约 #6b6b6b（对底 ~5.1:1，与主文字差 ~3:1） */
 

@@ -445,7 +445,7 @@ pnpm build && electron-builder --dir
 2. **Tailwind v4 + monorepo**——UI 包 class 不自动扫，必须 `@source`。
 3. **本地查询缓存别设 60s**——用户会以为保存失败。`staleTime` 恒 0，失效靠主进程推送（§2.4）。
 4. **SQLite 同步 API**——进子进程只解决主进程不冻；子进程内部仍串行，要限结果集 + 记慢查询（§3.2）。
-5. **迁移别在运行时读 `.sql`**——打进 asar 会断；且现状没事务，半截迁移会留在库里（§3.3②）。
+5. **迁移别在运行时读 `.sql`**——打进 asar 会断，用构建期内联的 `migrations.generated.ts`（§3.3②）。事务 `db/migrate.ts` 已经内置（每步一个，失败整文件回滚，见 §8-V8），不要在外面再包一层 `BEGIN`——SQLite 嵌套 `BEGIN` 会直接报错。
 6. **Playwright 别当主质量门**——Electron 支持是 experimental。
 7. **Biome 不等于类型检查**——`tsc` 不能省。
 8. **玻璃不再有「同屏 ≤ 8 个」的限制**——那是折射贴图方案（每个折射面烘焙一张 1400×1400 贴图）的约束。纯 CSS 没有烘焙，但每层 `backdrop-filter` 要 GPU 合成，同屏几十个会掉帧，按实测调整数量。

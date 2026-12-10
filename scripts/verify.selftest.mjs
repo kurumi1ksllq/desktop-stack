@@ -168,6 +168,20 @@ const CASES = [
     expect: '处文字颜色写死', marker: '#3e3e3e',
     apply: (d) => append(d, HTML, '<div style="color: #3e3e3e">x</div>\n') },
 
+  // issue #62：以前只认 `color: #hex`，box-shadow 里的 rgba() 一路绿灯
+  { rule: 'demo-no-hardcoded-color', name: '示例页在 box-shadow 里写死 rgba（issue #62 的盲区）',
+    expect: '处写死的颜色', marker: 'rgba(0,0,0,.3)',
+    apply: (d) => append(d, HTML, '<div style="box-shadow:0 0 6px rgba(0,0,0,.3)">x</div>\n') },
+
+  { rule: 'demo-no-hardcoded-color', name: '示例页写死 hsl() 颜色',
+    expect: '处写死的颜色', marker: 'hsl(0, 0%, 100%)',
+    apply: (d) => append(d, HTML, '<div style="background:hsl(0, 0%, 100%)">x</div>\n') },
+
+  // 反例：var() 的回退值不是违规，不能被误报
+  { rule: 'demo-no-hardcoded-color', name: 'var() 的回退值不算写死颜色（不该误报）',
+    expect: '没有被误报', marker: 'var(--glass-text, #000)',
+    apply: (d) => append(d, HTML, '<div style="color:var(--glass-text, #000)">x</div>\n'), invert: true },
+
   { rule: 'no-local-paths', name: '泄漏本机绝对路径', expect: '疑似本机绝对路径', marker: 'PWNEDPATH',
     apply: (d) => append(d, README, '\n本机路径：' + LEAK_LOCAL + '_PWNEDPATH\n') },
 

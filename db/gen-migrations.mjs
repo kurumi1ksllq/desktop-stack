@@ -9,7 +9,7 @@
  *
  * 落位建议：packages/core/src/db/migrations.generated.ts
  */
-import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -87,6 +87,9 @@ if (checkOnly) {
   process.exit(0);
 }
 
+// 输出目录可能还不存在（新项目里 src/db/ 通常没有）——先建再写，否则直接 ENOENT（issue #59）
+mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, content, 'utf8');
+
 console.log(`[migrations] 已生成 ${outFile}`);
 for (const m of list) console.log(`  ${m.name}  ${m.checksum}`);

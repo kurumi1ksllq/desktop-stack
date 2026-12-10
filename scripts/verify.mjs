@@ -41,6 +41,7 @@ const RULES = [
   'demo-references-css',
   'demo-has-card',
   'demo-no-hardcoded-text-color',
+  'demo-no-hardcoded-color',
   'no-local-paths',
   'readme-no-line-counts',
   'readme-image-exists',
@@ -287,6 +288,32 @@ if (existsSync(htmlPath)) {
     const list = [...new Set(hits.map((h) => '#' + h[1]))].join(', ');
     fail('demo-no-hardcoded-text-color', HTML_REL, lineOf(html, hits[0].index),
       `${hits.length} 处文字颜色写死（${list}），应改用 var(--glass-text)`);
+  }
+
+  /* ------------------------------------------------------------
+   * 任何写死的颜色（issue #62）
+   *
+   * 以前这条只认 `color: #hex`，于是 `box-shadow:0 0 6px rgba(0,0,0,.3)`
+   * 这种内联硬编码一路绿灯 —— 而示例页自己就违反了「颜色一律走变量」。
+   *
+   * 判据：示例页是**使用**样式的地方，不应该出现任何字面颜色值；
+   *       hex / rgb() / rgba() / hsl() / hsla() / 具名色都算。
+   *      例外：`var(--x, 回退值)` 里的回退值（自定义属性的合法用法）。
+   * ---------------------------------------------------------- */
+  const COLOR_LITERAL = /(?:#[0-9a-f]{3,8}\b|\brgba?\([^)]*\)|\bhsla?\([^)]*\))/gi;
+  const inVarFallback = (idx) => {
+    // 往回找最近的 var( ，只要它还没闭合就说明这个颜色是回退值
+    const before = html.slice(Math.max(0, idx - 200), idx);
+    const open = before.lastIndexOf('var(');
+    if (open < 0) return false;
+    return before.slice(open).indexOf(')') < 0;
+  };
+  const colorHits = [...html.matchAll(COLOR_LITERAL)].filter((m) => !inVarFallback(m.index));
+  if (colorHits.length) {
+    const uniq = [...new Set(colorHits.map((h) => h[0]))].slice(0, 5).join(', ');
+    fail('demo-no-hardcoded-color', HTML_REL, lineOf(html, colorHits[0].index),
+      `${colorHits.length} 处写死的颜色（${uniq}），应改用 var(--glass-*)。` +
+      '示例页是「使用样式」的地方，字面颜色会让暗色主题直接坏掉');
   }
 }
 
