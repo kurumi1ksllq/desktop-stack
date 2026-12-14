@@ -4,11 +4,13 @@
   "description": "桌面应用技术栈选型：一套定死的版本组合 + 实测踩坑 + Electron 环境坑。视觉层用 @lens/core（MIT），缺的组件走 shadcn/ui",
   "type": "module",
   "files": [
-    "docs",
-    "db",
+    "docs/*.md",
+    "db/*.ts",
+    "db/*.mjs",
     "scripts",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "exports": {
     "./package.json": "./package.json"
