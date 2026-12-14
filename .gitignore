@@ -4,5 +4,10 @@ node_modules/
 .npmrc
 *.tmp
 
+# 本仓库零依赖，`pnpm run` 会在根目录生成一份不含任何锁定信息的 pnpm-lock.yaml
+# （importers: .: {}）—— 提交它只会让 release-check 因「工作区不干净」误报红。
+# 真要锁依赖时（开始声明 dependencies）再删掉这一行、认真提交 lockfile。
+pnpm-lock.yaml
+
 # db 自测临时安装的依赖（db/db.test.mjs）
 db/.deps/

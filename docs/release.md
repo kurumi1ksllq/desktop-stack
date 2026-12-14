@@ -70,6 +70,10 @@
    pnpm publish --access public
    ```
 
+   > 本仓库零依赖：`pnpm run` 会在根目录生成一份不含任何锁定信息的 `pnpm-lock.yaml`
+   > （内容只有 `importers: .: {}`）。它已在 `.gitignore` —— 提交它只会让 release-check
+   > 因「工作区不干净」误报红。开始声明 dependencies 时再删掉那行忽略、认真提交 lockfile。
+
    > 目前这个包**还没有发布到 npm**（registry 上是 404）。所以 README 里的相对图片路径
    > 问题暂时观察不到，但一旦发布就会暴露 —— 这也是 README 封面图改用绝对 URL 的原因（#14）。
 
@@ -85,6 +89,6 @@
 
 ## 不做的事
 
-- 不引入 changesets。这个仓库没有依赖、没有 lockfile、一次发布只涉及一个文件，
+- 不引入 changesets。这个仓库没有依赖（`pnpm` 生成的空 lockfile 已忽略）、一次发布只涉及一个文件，
   上 changesets 的收益抵不过多一套工具链的成本。如果以后开始拆多包，再考虑。
 - 不自动打 tag。发布是人的动作，脚本只负责在动手前把不自洽的状态拦下来。

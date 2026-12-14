@@ -114,20 +114,28 @@ lens 的样式只带 `--lg-*` 变量前缀，但 `components.css` 里有几条**
 | `xy-slider` | 二维滑块（一个点控制两个轴） |
 | `stepper` | 数值步进器（带单位、上下限） |
 
-### 3.4 已在 core 里但**尚未导出**（想用要先补 exports，见 M-25）
+### 3.4 组合件：已从包入口导出，直接用
 
-| 组合件 | 可替代 shadcn |
-| --- | --- |
-| `line-chart` / `bar-chart` / `ring-chart` | Chart |
-| `records-table` | Table / Data Table |
+| 组合件 | 可替代 shadcn | 拿法 |
+| --- | --- | --- |
+| `line-chart` / `bar-chart` / `ring-chart` | Chart | `import {mountShowcaseCharts} from '@lens/core/showcase-charts.js'` |
+| `records-table` | Table / Data Table | 同上（`mountShowcaseCharts` 挂载） |
+| `showcase` 全套示例 | — | `import {mountShowcase} from '@lens/core/showcase.js'` |
+| `optical-demo` | — | `import {mountOpticalDemo} from '@lens/core/optical-demo.js'` |
 
-> 核实过（2026-12-15）：`packages/core/index.js` 只导出 `componentCatalog`，`component-catalog.js` 里的 `showcasePatterns` 与 `showcase-charts.js` 都没进包入口；`packages/core/package.json` 的 `exports` 也没有 `./showcase-charts.js` —— 所以包说明符 `@lens/core` 目前确实拿不到这四个组合件。
+> 核实过（2026-12-15）：`packages/core/package.json` 的 `exports` 已包含 `./showcase.js`、
+> `./showcase-charts.js`、`./showcase.css`、`./showcase-records.css`、`./optical-demo.js`、
+> `./optical-demo.css`、`./card-list`；实测 `import('@lens/core/showcase-charts.js')` 解析出
+> `mountShowcaseCharts`，`import('@lens/core/showcase.js')` 解析出 `mountShowcase`，
+> `import('@lens/core/optical-demo.js')` 解析出 `mountOpticalDemo`。
+> 注意：它们是**挂载函数**（挂到容器、返回 `destroy`，如 `mountShowcaseCharts(host, {language, initialState})`），
+> 不是 `createComponent()` 工厂；用法见 core 包内的 `SHOWCASE.md`（「入口与实现」一节）。
 
 ---
 
 ## 4. lens-ui 没有的 —— 从 shadcn/ui 拿
 
-按用途分组，**这些一律用 shadcn**，不要自己写（两处标注「先看 §3.4」的除外）。
+按用途分组，**这些一律用 shadcn**，不要自己写（`Table` / `Data Table` / `Chart` 三个先看 §3.4 —— lens 的组合件已从包入口导出，能用 lens 的先用 lens）。
 
 ### 表单（lens 完全没有）
 
@@ -145,7 +153,9 @@ lens 的样式只带 `--lg-*` 变量前缀，但 `components.css` 里有几条**
 
 `Table` · `Data Table` · `Calendar` · `Date Picker`
 
-> **`Table` / `Data Table` 先看 §3.4**：`records-table` 已在 core 里实现，只是还没从包入口导出。导出补齐前临时用 shadcn；不要重复实现两套表格。`Calendar` / `Date Picker` 一律用 shadcn。
+> **`Table` / `Data Table`**：lens 的 `records-table` 已从包入口导出（`@lens/core/showcase-charts.js` 的
+> `mountShowcaseCharts`，见 §3.4）。它是**展示 + 简单筛选/排序**的组合件，要编辑、虚拟滚动、
+> 单元格自定义这类数据表能力再上 shadcn `Data Table`；不要重复实现两套表格。`Calendar` / `Date Picker` 一律用 shadcn。
 
 ### 布局与结构
 
@@ -159,7 +169,9 @@ lens 的样式只带 `--lg-*` 变量前缀，但 `components.css` 里有几条**
 
 `Toggle` · `Toggle Group`（多选）· `Button Group` · `Code Block` · `Direction` · `Attachment` · `Chart`
 
-> **`Chart` 先看 §3.4**：`line-chart` / `bar-chart` / `ring-chart` 已在 core 里实现，只是还没从包入口导出；导出补齐前临时用 shadcn。
+> **`Chart`**：lens 的 `line-chart` / `bar-chart` / `ring-chart` 已从包入口导出
+> （`@lens/core/showcase-charts.js` 的 `mountShowcaseCharts`，见 §3.4），先用 lens 的；
+> 要 shadcn `Chart` 的自由定制能力再上。
 
 ---
 
@@ -263,7 +275,7 @@ dist/css/demo.html (file://)         → controls 3, WebGL active, 0 错误
 
 ### 6.1 `--glass-*` → `--lg-*` 逐项对照
 
-旧文件声明了 **27 个** `--glass-*`，lens 只有 **20 个** `--lg-*` 令牌 + 3 个材质参数（`refraction` / `blur` / `dispersion`）。**下面这 19 个没有对应项**，迁移时不要幻想调个变量就能改：
+旧文件声明了 **27 个** `--glass-*`，lens 定义了 **27 个** `--lg-*` 令牌（`tokens.css` 26 + `components.css` 的 `--lg-optical-color`）+ 3 个材质参数（`refraction` / `blur` / `dispersion`）。**下面这 19 个没有对应项**，迁移时不要幻想调个变量就能改：
 
 | 旧变量 | 新方案 |
 | --- | --- |
@@ -289,7 +301,7 @@ dist/css/demo.html (file://)         → controls 3, WebGL active, 0 错误
 
 ## 7. 旧自检规则的去向
 
-`scripts/verify.mjs` 原有 **30 条规则**（`node verify.mjs --list-rules` 实测 30 条），是为纯 CSS 玻璃写的。删掉代码不等于删掉经验，但**也不能把清单当保险**：下面标「待落地」的，现在一条都没在跑。
+`scripts/verify.mjs` 原有 **30 条规则**（`node verify.mjs --list-rules` 实测 30 条），是为纯 CSS 玻璃写的。删掉代码不等于删掉经验，但**也不能把清单当保险**：这 30 条里的 21 条（17 条通用纪律 + 4 条 demo）已于 2026-12-15 移植进 lens-ui 的测试并在跑（见 §7.2 / §7.3），8 条随技术退役，剩 `no-bare-var-aliases` 1 条未移植（§7.4 前注）。
 
 ### 7.1 随技术退役（8 条）
 
@@ -310,11 +322,21 @@ dist/css/demo.html (file://)         → controls 3, WebGL active, 0 错误
 
 这 4 条语义不变，检查对象从本仓库的 `examples/glass-demo.html`（已删除）换成 **lens-ui 仓库内的 `dist/css/demo.html`**。归 lens-ui 执行：文件在那边，路径只有那边能解析；在本仓库写一份指向 `../lens-ui/dist/...` 的检查只会在别人克隆时炸。
 
-> **现状（2026-12-15 核对）：未落地。** lens-ui 的 `tests/` 里没有这 4 条对应的断言，所以它们现在哪里都没在跑。
+> ✅ **已落地（2026-12-15 核对）**：4 条都实现在 lens-ui 的 `tests/lib/gate.mjs`（§7.3 同一套引擎），
+> 反例注入在 `tests/gate.selftest.test.mjs`，`node --test tests/gate.test.mjs` 24 用例全过。
+> 其中 `demo-no-script` 按 t18 之后的 demo 新形态重写：不再禁 `<script>`，改禁**内联**脚本、
+> 要求外链 `./demo.js` 且文件存在。
 
-### 7.3 待落地：搬进 lens-ui 的通用纪律（18 条）
+### 7.3 已落地：搬进 lens-ui 的通用纪律（18 条；17 条已实现，差 `no-bare-var-aliases`）
 
-> ⚠️ **这 18 条目前一条都不生效。** 本仓库的 `scripts/verify.mjs` 已随纯 CSS 玻璃方案删除；lens-ui 那边 `tests/` 现有 4 个文件（`css-readers` / `named-exports` / `runtime-invariants` / `single-source`，21 个用例），逐条 grep 后**没有任何一条命中下表里的规则名**。这张表是**待办清单**，不是能力清单。
+> ✅ **2026-12-15 起在跑。** 引擎在 lens-ui 的 `tests/lib/gate.mjs`（`RULES` 21 条 = 下表 17 条
+> + §7.2 的 4 条 demo 规则），仓库级测试 `tests/gate.test.mjs`（24 用例），每条规则的反例注入
+> `tests/gate.selftest.test.mjs`（45 用例）；`pnpm test` 90 用例全绿。
+> 下表 18 条里**除 `no-bare-var-aliases` 外的 17 条都已实现**；`no-bare-var-aliases` 尚未移植
+> （表里留作记录）。移植当天闸门曾命中 4 类真缺陷（`outline-color-not-hardcoded` 4、
+> `theme-block-no-hardcoded-color` 1、`required-css-vars` 27、`readme-no-line-counts` 6），
+> **当天已全部修复**、`KNOWN_DEFECTS` 基线清空 —— 现在 `runGate()` 21 条全 0 命中。
+> 移植时的缺陷清单与反例用例见 `.tmp/lens-review/GATE-PORT.md`。
 
 | 规则 | 拦什么 | 为什么值得留 |
 | --- | --- | --- |
@@ -334,12 +356,13 @@ dist/css/demo.html (file://)         → controls 3, WebGL active, 0 错误
 | `scripts-files-consistency` | `package.json` 的 script 指向不存在的文件 | 假绿 |
 | `no-shell-string-exec` | 字符串拼接执行 shell | 注入面 |
 | `readme-single-electron-version` | 同一份文档写两个 Electron 版本 | 版本单源 |
-| `no-bare-var-aliases` | 裸别名 `--w` / `--h` / `--r` / `--tr` | 会继承进子树、遮蔽宿主同名变量；lens 侧改成验「除 `--lg-*` 外不定义全局变量」 |
+| `no-bare-var-aliases` | 裸别名 `--w` / `--h` / `--r` / `--tr` | 会继承进子树、遮蔽宿主同名变量；lens 侧改成验「除 `--lg-*` 外不定义全局变量」**（本条未移植）** |
 
-### 7.4 建议新增（1 条，尚未实现）
+### 7.4 尚未实现的 2 条
 
 | 规则 | 拦什么 | 为什么 |
 | --- | --- | --- |
-| `stage-not-on-root` | `.lg-stage` 出现在 `body` / `html` 上，或宿主内容被塞进 stage | §2.1 的接管清单是这次迁移最容易踩的坑：把舞台放到 body 上，`border:0` 和 `outline:none!important` 会直接打穿整个 shadcn 界面 |
+| `stage-not-on-root`（建议新增） | `.lg-stage` 出现在 `body` / `html` 上，或宿主内容被塞进 stage | §2.1 的接管清单是这次迁移最容易踩的坑：把舞台放到 body 上，`border:0` 和 `outline:none!important` 会直接打穿整个 shadcn 界面 |
+| `no-bare-var-aliases`（待移植） | 裸别名 `--w` / `--h` / `--r` / `--tr`（lens 侧语义：除 `--lg-*` 外不定义全局变量） | §7.3 表里唯一没进 lens-ui `tests/lib/gate.mjs` 的一条；移植时加进 `RULES` 并补反例注入即可 |
 
-**合计：30 = 18（待落地）+ 8（退役）+ 4（改对象）；另有 1 条建议新增。**
+**合计：30 = 18（通用纪律，17 已落地、1 条 `no-bare-var-aliases` 未移植）+ 8（退役）+ 4（改对象，已落地）；另有 1 条建议新增。**
