@@ -1,25 +1,38 @@
 # 发布流程
 
-这个仓库只发一个东西：`@kurumi1ksllq/desktop-stack`（一个 CSS 文件 + 示例页 + 文档）。
+这个仓库只发一个东西：`@kurumi1ksllq/desktop-stack`（`docs/` + `db/` + `scripts/`，见
+`package.json` 的 `files`）。迁移到 `@lens/core` 之后仓库里**已经没有 CSS 文件和示例页**——
+玻璃材质与控件由 `@lens/core` / `@lens/react` 提供，本仓库只留选型文档与自测脚本。
 发布出过一次问题，所以把流程写下来。
 
 ## 出过什么问题
 
+> 具体提交号与 tag 属于上游包的历史记录，本仓库的历史已压缩成一个初始提交、`git tag` 为空，
+> 因此下面只留事故形状，不引用不可查的 sha（`npm run release-check` 现在也会打印「仓库还没有任何 tag」）。
+
+曾经发生过这样一串：
+
 ```
-b2ca7a1  (tag: v1.0.1) 18:28:38  fix: 暗色文字对比度 … (#2)
-f493330                 19:13:21  fix: verify.mjs 在安装后的包里误报 (#4)   ← package.json 仍是 1.0.1
-8bf5f78  (tag: v1.0.2)            chore: 1.0.1 -> 1.0.2（1.0.1 tag 之后又合了 PR #4，版本号跟上）
+<提交 A>  (tag: vX.Y.1)   fix: 暗色文字对比度 … (#2)
+<提交 B>                  fix: verify.mjs 在安装后的包里误报 (#4)   ← package.json 仍是 X.Y.1
+<提交 C>  (tag: vX.Y.2)   chore: X.Y.1 -> X.Y.2（X.Y.1 tag 之后又合了 PR #4，版本号跟上）
 ```
 
-`v1.0.1` 的 tag 打在 `b2ca7a1`，之后 PR #4 又合进了同一份 `package.json` 版本号——
-**同一个版本号对应了两棵树**。当时是靠 `8bf5f78` 的提交说明人工发现并补 bump 的。
+`vX.Y.1` 的 tag 打在提交 A，之后 PR #4 又合进了同一份 `package.json` 版本号——
+**同一个版本号对应了两棵树**。当时是靠提交 C 的说明人工发现并补 bump 的。
 
 规则很简单，但需要有人执行：**打过 tag 的版本号，不能再有新提交**。
 
 ## 流程
 
-1. **PR 合入 main**，CI 绿（`verify` + `render` **两个 job**；
-   `verify` job 里依次跑 `verify` / `selftest` / `selftest:release` / `pack:check` 四步）
+1. **PR 合入 main**，CI 绿。`verify` job 在 Node 22 / 24 上各跑三步：
+   `test:db`（迁移器 + `db.ts` 自测）/ `selftest:release` / `selftest:cleanup`。
+
+   > push 到 main 时另有一个 `release-gate` job 跑 `release-check`。它**不在 PR 里跑**：
+   > 该脚本要求「分支是 main 且工作区干净」，PR 检出的是 detached HEAD，
+   > 硬接进去只会得到一个永远红的步骤。
+   >
+   > `check:ps` 目前**没有**接进 CI —— `scripts/` 下已无 `.ps1`，它只会走「跳过」分支。
 2. **在一个专门的 chore 提交里 bump `package.json` 的 `version`**
    - 只改文档/脚本 → patch（1.1.0 → 1.1.1）
    - 改了样式行为或新增脚本 → minor（1.0.4 → 1.1.0）
@@ -29,15 +42,19 @@ f493330                 19:13:21  fix: verify.mjs 在安装后的包里误报 (#
    ```powershell
    node scripts/release-check.mjs
    # 期望：[release] OK — vX.Y.Z 可以发布
-   node scripts/pack-check.mjs
-   # 期望：[pack] OK — tarball 内容与 package.json 的 scripts 自洽
    ```
 
-   两个脚本自己的判据也要能红：
+   > **浅克隆要先拉 tag。** 这条检查里有两项依赖 tag（「版本号不小于最近 tag」
+   > 「每个 tag 指向的提交版本号与 tag 名一致」）。如果本地是浅克隆或从没 fetch 过 tag，
+   > 它们会**静默空转**——输出里只会出现「仓库还没有任何 tag」，看着像通过，其实没验。
+   > 先跑一次 `git fetch --tags` 再执行本脚本，看到「最近 tag：vX.Y.Z / 核对了 N 个 tag 的版本号」
+   > 才算这两项真的生效。
+
+   这个脚本自己的判据也要能红（临时 git 仓库里造场景，不动本仓库）：
 
    ```powershell
-   node scripts/verify.selftest.mjs          # 27 条规则逐条注入
-   node scripts/release-check.selftest.mjs   # 7 个 git 场景
+   node scripts/release-check.selftest.mjs   # 9 个场景：7 个 git 场景 + 临时目录不泄漏 + 静态契约（scripts/ 无 shell 执行面）
+   node scripts/release-check.selftest.check.mjs   # 崩溃路径的清理验收（3 条判据）
    ```
 
 4. **打 tag 并推送**

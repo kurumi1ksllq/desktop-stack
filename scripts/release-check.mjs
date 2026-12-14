@@ -21,7 +21,15 @@ const argv = process.argv.slice(2);
 const rootFlag = argv.indexOf('--root');
 const root = rootFlag >= 0 ? resolve(argv[rootFlag + 1]) : join(import.meta.dirname, '..');
 
-const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+// stdio 显式指定：git 的探测性调用（`describe` 在没有 tag 时、`rev-list HEAD..origin/main`
+// 在没有该引用时）会把 `fatal: ...` 写到 stderr。若让 stderr 继承，CI 日志里会先冒出一行
+// `fatal:`，看起来像脚本崩了，其实是「跳过这条检查」的正常路径。这里只留 stdout。
+const git = (args) =>
+  execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  }).trim();
 const gitOrNull = (args) => {
   try { return git(args); } catch { return null; }
 };
@@ -92,6 +100,8 @@ if (taggedCommit) {
 }
 
 // 6. 版本号必须比最近一个 tag 大
+//    注意：浅克隆 / 从没 fetch 过 tag 时，本行与第 7 条都会空转成「仓库还没有任何 tag」，
+//    结论看着是绿的，其实一项没验。先 `git fetch --tags`（docs/release.md 第 3 步有说明）。
 const latestTag = gitOrNull(['describe', '--tags', '--abbrev=0']);
 if (!latestTag) {
   notes.push('仓库还没有任何 tag');

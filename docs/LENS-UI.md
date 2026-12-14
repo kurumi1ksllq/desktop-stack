@@ -1,0 +1,345 @@
+# Lens UI 组件映射（替换 liquid-glass.css 之后）
+
+> 这份文档回答两件事：**lens-ui 能顶掉哪些 shadcn 组件**、**lens-ui 缺的从 shadcn 里拿哪些**。
+
+---
+
+## 1. 为什么换
+
+| | 旧方案 `styles/liquid-glass.css` | 新方案 `@lens/core` |
+| --- | --- | --- |
+| 许可证 | **GPL-2.0**（改自 gitee 上游，会传染） | **MIT** |
+| 折射 | 没有。`blur()` + 父层 `contrast()`，数学上零位移 | WebGL 实时采样，真折射 |
+| 依赖 | 零 | 零（自带 WebGL，零框架） |
+| 交互 | 零 JS，只有 CSS 状态 | 18 个控件的完整交互 + 弹性物理 |
+| 验证 | 30 条仓库自检规则（随文件一起删除，去向见 §7） | lens-ui 侧 21 个测试 + 单一源闸门 + 双产物逐字节一致 |
+
+**换掉的直接动因是许可证。** GPL-2.0 会传染，混进闭源产品整个产品都得 GPL-2.0。
+
+---
+
+## 2. 分层：谁管什么
+
+```
+Electron 窗口
+├─ 宿主层（shadcn / Tailwind）        ← 结构、表单、表格、弹层；不放进 .lg-stage
+└─ .lg-stage（固定背景层）            ← lens：唯一的 WebGL 舞台
+   └─ lens 控件 / 玻璃面板            ← 需要玻璃质感的交互件
+```
+
+| 层 | 来源 | 负责 |
+| --- | --- | --- |
+| 材质与背景 | `@lens/core` | WebGL 折射舞台、玻璃表面、弹性物理、音效 |
+| 高质感控件 | `@lens/core` 的 18 个组件 | 按钮、开关、滑杆、标签页、选择器… |
+| 结构 / 键盘 / 焦点 / 表单校验 | `shadcn/ui` | lens 没有的那一大片 |
+| 布局 / 排版 / 间距 | Tailwind v4 | 由 shadcn 一起带来 |
+
+**关键约束**：
+
+- **不要把 `body`（或 `html`）当舞台。** `.lg-stage` 带着 `overflow:hidden`、`border-radius:34px`、自己的底色和字号，还会改写它内部**所有** `button` / `input` / `[tabindex]` 的边框与焦点环 —— 见 §2.1。舞台应当是独立的背景层，宿主内容在它外面（§5.3）。
+- 一个窗口**只用一个 stage**。同页可见 stage 超过 6 个时，超出者会被 GPU 预算挤成降级效果（按「可见面积 − 0.01×距视口中心距离」排序，可用 `onBudget('denied', {limit, visible})` 监听，或用 `eviction:'insertion'` 改先到先得）。
+- 玻璃控件必须在 `.lg-stage` **里面**才有折射；放在外面就是普通背景。
+- **变量**前缀不冲突：lens 全是 `--lg-*`，shadcn 是 `--radius` / `--border` / `--background`。但变量不冲突 ≠ 规则不冲突，元素级规则见 §2.1。
+
+### 2.1 `.lg-stage` 接管了什么（附豁免办法）
+
+lens 的样式只带 `--lg-*` 变量前缀，但 `components.css` 里有几条**元素级**规则。它们只影响 `.lg-stage` 的子树 —— 所以「把舞台放在哪」决定了它们影响谁：
+
+| 作用对象 | 规则（`packages/core/components.css`） | 后果 |
+| --- | --- | --- |
+| 舞台自身 | `:2` `.lg-stage{position:relative;isolation:isolate;overflow:hidden;color:…;font:var(--lg-font-control)/1.5 …;background:#cfdeed;border-radius:var(--lg-radius-panel)}` | 落在 `body` 上 = 整页不能滚（`overflow:hidden`）、34px 圆角、底色变成 `#cfdeed`、正文字号被压到 `14px` |
+| 全部后代 | `:13` `.lg-stage *{box-sizing:border-box}` | 与 Tailwind 的 preflight 一致，通常无害 |
+| 按钮 / 输入 | `:19` `.lg-stage button,.lg-stage input{font:inherit;color:inherit}` | shadcn 的 Button / Input 字号与颜色被舞台字体接管 |
+| 按钮 | `:20` `.lg-stage button{border:0;cursor:pointer;touch-action:manipulation}` | **边框归零**：Tailwind 的 `.border`（0,1,0）打不过这条（0,1,1），**与引入顺序无关** |
+| 按钮 | `:21` `.lg-stage button:disabled{opacity:.45;cursor:not-allowed}` | 禁用态透明度被强制成 .45 |
+| 焦点 | `:22` `.lg-stage :is(button,input,[tabindex]):focus-visible{outline:3px solid var(--lg-color-focus);outline-offset:4px}` | 宿主自己的 `:focus-visible` 环被换成 lens 的 3px 环 |
+| 焦点 | `:31` `.lg-stage[data-lg-input=pointer] :focus{outline:none!important}` | 指针模式下**抹掉**宿主所有 `:focus` 环（`!important`） |
+| 隐藏 | `:12` `.lg-stage [hidden]{display:none!important}` | 与原生 `hidden` 行为一致，通常无害 |
+
+**豁免办法**（以下都实测过）：
+
+1. **首选：宿主内容不进 stage**。按 §5.3 的结构，shadcn 树放在舞台外面，上面这些规则碰不到它 —— 不需要任何豁免代码。
+2. **内容必须放进玻璃面板**（`LensPanel` / `data-lens="panel"` 里放 shadcn）：给宿主子树包一层豁免类，规则写在 `@lens/core/components.css` **之后**（同特异性，后写者胜）：
+   ```css
+   /* app.css —— 必须排在 @lens/core/components.css 之后 */
+   .app-chrome { font: 16px/1.5 var(--font-sans); }
+   .app-chrome button { border: 1px solid var(--border); cursor: pointer; }
+   .app-chrome :is(button, input, [tabindex]):focus-visible {
+     outline: 2px solid var(--ring); outline-offset: 2px;
+   }
+   ```
+   实测：`.app-chrome button` 能拿回 `1px solid` 边框；`.app-chrome :is(…):focus-visible` 能拿回自己的环（与 lens 那条同为 (0,3,0)，后写者胜）。
+3. **指针模式的 `outline:none!important` 不要硬抢**。它和 `data-lg-input` 是同一套输入模态：鼠标操作时收环、键盘操作时出环。硬抢的结果是让鼠标用户也看到键盘环。确实需要时，特异性必须高于 lens 那条（多一层类）并自带 `!important`：
+   ```css
+   .lg-stage[data-lg-input=pointer] .app-chrome :focus { outline: 2px solid var(--ring) !important; }
+   ```
+   实测有效：lens 那条是 (0,3,0)，这条是 (0,4,0)。
+
+---
+
+## 3. lens-ui 顶掉哪些 shadcn 组件
+
+18 个组件里，**10 个能直接替代** shadcn 对应件，**4 个是独有**，**4 个只能部分替代**。
+
+### 3.1 直接替代
+
+| lens-ui | shadcn 对应 | 说明 |
+| --- | --- | --- |
+| `button` | Button | 玻璃按钮，`variant: default / success`（`success` 是唯一带样式的变体；**没有 `danger`**，别写） |
+| `icon-button` | Button（icon size） | 带 `pressed` 态 |
+| `switch` | Switch | 开/关 |
+| `choices` | Toggle Group（单选） | 胶囊组，`selectionColor` |
+| `slider` | Slider | 带光学填充轨 |
+| `progress` | Progress | 可设 `completionColor`、`wave` |
+| `card-list` | Card（列表形态） | 卡片列表，适合功能入口 |
+| `search` | Input（搜索语义） | 折射搜索框 |
+| `notification` | Alert | 静态通知卡（**没有队列/自动消失**） |
+| `tabs` | Tabs | **完整**：含 `role=tabpanel` 面板、`aria-controls`、方向键切换、`content` 收字符串或节点 |
+
+### 3.2 部分替代（能看，但缺 shadcn 的能力）
+
+| lens-ui | shadcn 对应 | lens 缺什么 |
+| --- | --- | --- |
+| `panel` | Sheet / Drawer | 只有弹性拖拽（默认 `motion:'tether'`）。**没有弹层语义**：没有 `role=dialog` / `aria-modal` / 遮罩 / ESC 关闭 / 焦点陷阱 —— 要这些就用 shadcn 的 Sheet / Drawer，把 `panel` 当玻璃容器用 |
+| `menu` | Dropdown Menu / Popover | 没有子菜单、没有分组标题、没有 checkbox/radio 项 |
+| `drop-select` | Select / Combobox | 没有搜索过滤、没有键盘首字母跳转 |
+| `toggle-tile` | Switch + Label | shadcn 那边是组合件，lens 是成品件（更省事） |
+
+### 3.3 lens 独有（shadcn 没有）
+
+| lens-ui | 是什么 |
+| --- | --- |
+| `dock` | 浮动导航栏（macOS 风格，图标+弹簧） |
+| `lens` | 自由拖拽透镜（按住拖动，背景被折射） |
+| `xy-slider` | 二维滑块（一个点控制两个轴） |
+| `stepper` | 数值步进器（带单位、上下限） |
+
+### 3.4 已在 core 里但**尚未导出**（想用要先补 exports，见 M-25）
+
+| 组合件 | 可替代 shadcn |
+| --- | --- |
+| `line-chart` / `bar-chart` / `ring-chart` | Chart |
+| `records-table` | Table / Data Table |
+
+> 核实过（2026-12-15）：`packages/core/index.js` 只导出 `componentCatalog`，`component-catalog.js` 里的 `showcasePatterns` 与 `showcase-charts.js` 都没进包入口；`packages/core/package.json` 的 `exports` 也没有 `./showcase-charts.js` —— 所以包说明符 `@lens/core` 目前确实拿不到这四个组合件。
+
+---
+
+## 4. lens-ui 没有的 —— 从 shadcn/ui 拿
+
+按用途分组，**这些一律用 shadcn**，不要自己写（两处标注「先看 §3.4」的除外）。
+
+### 表单（lens 完全没有）
+
+`Input` · `Textarea` · `Label` · `Field` · `Form` · `Checkbox` · `Radio Group` · `Input OTP` · `Input Group`
+
+> lens 的 `search` 是个搜索框，不是通用输入框，不能当 `Input` 用。
+
+### 浮层与弹窗
+
+`Dialog` · `Alert Dialog` · `Sheet` · `Drawer` · `Tooltip` · `Hover Card` · `Popover` · `Context Menu` · `Menubar` · `Command`
+
+> `Command`（⌘K 命令面板）尤其重要，桌面软件几乎必备。
+
+### 数据展示
+
+`Table` · `Data Table` · `Calendar` · `Date Picker`
+
+> **`Table` / `Data Table` 先看 §3.4**：`records-table` 已在 core 里实现，只是还没从包入口导出。导出补齐前临时用 shadcn；不要重复实现两套表格。`Calendar` / `Date Picker` 一律用 shadcn。
+
+### 布局与结构
+
+`Accordion` · `Collapsible` · `Separator` · `Scroll Area` · `Resizable` · `Aspect Ratio` · `Sidebar` · `Breadcrumb` · `Pagination` · `Navigation Menu` · `Carousel`
+
+### 反馈与装饰
+
+`Skeleton` · `Empty` · `Badge` · `Avatar` · `Kbd` · `Bubble` · `Marker` · `Item`
+
+### 其他
+
+`Toggle` · `Toggle Group`（多选）· `Button Group` · `Code Block` · `Direction` · `Attachment` · `Chart`
+
+> **`Chart` 先看 §3.4**：`line-chart` / `bar-chart` / `ring-chart` 已在 core 里实现，只是还没从包入口导出；导出补齐前临时用 shadcn。
+
+---
+
+## 5. 接入
+
+### 5.1 装
+
+```bash
+pnpm add @lens/core @lens/css
+# 或 React 版
+pnpm add @lens/react @lens/core
+```
+
+> ⚠️ 现状：`@lens/core` 是本机 `lens-ui` 仓库的 fork，**尚未发布到 registry**。在它发布前，用 workspace 依赖（`"@lens/core": "workspace:*"`）或 `pnpm add file:../../lens-ui/packages/core`。
+
+### 5.2 引入样式（顺序固定）
+
+```css
+/* app.css */
+@import "tailwindcss";                       /* 1. Tailwind 基础 */
+/* shadcn 的变量块（:root / @theme inline）放这里 */
+@import "@lens/core/tokens.css";             /* 2. lens 令牌 */
+@import "@lens/core/components.css";         /* 3. lens 组件样式（放最后） */
+```
+
+顺序的真实影响：`--lg-*` 与 shadcn 的 `--radius`/`--border` 不同名，**变量层面顺序无所谓**；但 `components.css` 里有元素级规则（§2.1），同特异性时后写者胜，所以把 lens 放最后、把宿主豁免规则放 lens 之后，是唯一稳定的写法。这也是 `docs/STACK.md` §2.3 的同一口径。
+
+### 5.3 建舞台
+
+**不要把 `body` 当舞台。** 舞台是独立背景层，宿主内容在它上面：
+
+```html
+<!-- 舞台：固定背景层，只放 lens 控件 / 玻璃面板 -->
+<div class="lg-stage" data-lens-stage data-scene="aurora"
+     style="position:fixed;inset:0;z-index:0;pointer-events:none">
+  <div style="pointer-events:auto">
+    <button data-lens="button" data-label="保存">保存</button>
+  </div>
+</div>
+
+<!-- 宿主内容：在舞台之上，不进 .lg-stage（shadcn / Tailwind 随便写） -->
+<main id="app-content" style="position:relative;z-index:1">
+  <button class="rounded-lg border px-4 py-2">纯 shadcn 按钮</button>
+</main>
+```
+
+```js
+import {mount} from '@lens/css';
+const app = mount(document);          // 只挂 [data-lens-stage] 与 [data-lens]
+window.addEventListener('pagehide', () => app.destroy());
+```
+
+三条实测要点：
+
+1. `pointer-events:none` 加在舞台上，**舞台内的 lens 控件必须重新开启** `pointer-events:auto`（`pointer-events` 会继承），否则控件点不到。
+2. 宿主内容层在舞台之上，会**盖住**它下面的 lens 控件。要么让内容层只占自己需要的区域、把玻璃控件放在没被覆盖的位置；要么给内容层也加 `pointer-events:none`、只给交互元素 `pointer-events:auto`（实测可用，代价是纯文本不能被选中/划词）。
+3. 如果某个面板**必须**让 shadcn 内容长在玻璃上，那是另一种结构：让那个 `panel` 自己当容器（`LensPanel` / `data-lens="panel"`），内容就进了 stage —— 此时按 §2.1 加豁免层。
+4. 焦点模态（`data-lg-input`）也只会落在**舞台元素**上：`mount()` 内部是 `bindKeyboardFocus(stage)`，不是绑 `document`。所以按这个结构，宿主的焦点环不会被 `pointer` 模式抹掉。
+
+React 版：
+
+```jsx
+import {LensStage, LensButton} from '@lens/react';
+
+// 舞台只包 lens 控件；shadcn 内容放在舞台兄弟节点
+<div className="app-shell">
+  <LensStage scene="aurora" style={{position:'fixed', inset:0, zIndex:0, pointerEvents:'none'}}>
+    <div style={{pointerEvents:'auto'}}>
+      <LensButton onPress={save}>保存</LensButton>
+    </div>
+  </LensStage>
+  <ShadcnToolbar />          {/* 普通 DOM，在舞台之上 */}
+</div>
+```
+
+### 5.4 Electron
+
+`file://` 直接能用，**不需要额外产物**。实测（Electron 45.7.0 / Chrome 156）：
+
+```
+file:// + ES module                  → 加载成功
+file:// + ES module + 严格 CSP        → 加载成功，0 错误
+dist/css/demo.html (file://)         → controls 3, WebGL active, 0 错误
+```
+
+生产 CSP 用 `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` 即可。
+
+> `unsafe-inline` 的准确理由：**不是**给 lens 写 CSS 变量用的。实测在 `style-src 'self'`（不带 `unsafe-inline`）下，`stage.style.setProperty('--lg-*')` 和 `el.style.color=…`（CSSOM）**都正常生效**；被拦的是 HTML 里写死的 `style="…"` 属性与 `setAttribute('style', …)`。所以只有当你（或 demo、内联 SVG、第三方库）依赖 markup 内联样式时才需要 `unsafe-inline`；纯 React 应用可以去掉它。
+
+---
+
+## 6. 迁移清单（从 liquid-glass.css 过来）
+
+| 旧 | 新 |
+| --- | --- |
+| `<body class="glass-page">` + `<div class="glass-stage">` | 一个 `div.lg-stage[data-lens-stage]` 固定背景层（结构见 §5.3，**不要放到 body 上**） |
+| `<button class="glass glass--pill">` | `<button data-lens="button" data-label="…">`（尺寸由 core 决定：`min-height:44px` + padding；旧的固定 320×100 没有对应项，要固定尺寸就自己写 CSS） |
+| `<div class="glass glass--card">` | `<div data-lens="panel" data-label="…">`；**静态卡片要写 `data-motion="none"`** —— `panel` 默认 `motion:"tether"`（可拖拽回弹），旧 `.glass--card` 是静态盒子 |
+| 纯 CSS 状态（`:hover` / `:active`） | core 的 JS 交互（弹性、音效、焦点管理） |
+| 自己写的 `:focus-visible` 环 | lens 的 `data-lg-input=keyboard` 焦点环（宿主自己的环怎么保住，见 §2.1 豁免） |
+
+### 6.1 `--glass-*` → `--lg-*` 逐项对照
+
+旧文件声明了 **27 个** `--glass-*`，lens 只有 **20 个** `--lg-*` 令牌 + 3 个材质参数（`refraction` / `blur` / `dispersion`）。**下面这 19 个没有对应项**，迁移时不要幻想调个变量就能改：
+
+| 旧变量 | 新方案 |
+| --- | --- |
+| `--glass-text` / `--glass-text-muted` | `--lg-color-text` / `--lg-color-muted` |
+| `--glass-focus-ring` | `--lg-color-focus`（环宽固定 3px，不是变量） |
+| `--glass-blur` | `material` 参数（`setMaterial({blur})` 或 `thick`/`soft`/`clear` 预设） |
+| `--glass-brightness` | `renderer.set({brightness})`（JS，不是 CSS 变量） |
+| `--glass-r` | `--lg-radius-pill` / `--lg-radius-panel` / `--lg-radius-lens`（按组件取） |
+| `--glass-bg` / `--glass-grid` | `data-scene`（`aurora` / `sunset` / `ocean` / `grid`） |
+| **`--glass-tint`** | ❌ 无对应：表面颜色由材质预设与着色器决定 |
+| **`--glass-rim` / `--glass-rim-soft` / `--glass-rim-inner`** | ❌ 无对应：边缘反光由 WebGL 算 |
+| **`--glass-sheen` / `--glass-taper`** | ❌ 无对应：高光形状属于渲染器 |
+| **`--glass-edge`** | ❌ 无对应：没有 CSS 描边 |
+| **`--glass-inner-shadow` / `--glass-outer-shadow`** | ❌ 无对应：`--lg-surface-shadow` 只有一档，不能逐层调 |
+| **`--glass-icon-shadow` / `--glass-text-shadow` / `--glass-arrow-shadow`** | ❌ 无对应 |
+| **`--glass-ring-color`** | ❌ 无对应 |
+| **`--glass-contrast` / `--glass-contrast-border` / `--glass-contrast-rim` / `--glass-contrast-outer`** | ❌ 无对应：父层 `contrast()` 是旧方案技巧，WebGL 不需要 |
+| **`--glass-w` / `--glass-h`** | ❌ 无对应：尺寸由组件 CSS 决定（`--lg-space-*` 只管间距） |
+
+**不要**同时引入两套 —— `--glass-*` 和 `--lg-*` 虽然不撞名，但两层模糊叠加会导致观感发灰。
+
+---
+
+## 7. 旧自检规则的去向
+
+`scripts/verify.mjs` 原有 **30 条规则**（`node verify.mjs --list-rules` 实测 30 条），是为纯 CSS 玻璃写的。删掉代码不等于删掉经验，但**也不能把清单当保险**：下面标「待落地」的，现在一条都没在跑。
+
+### 7.1 随技术退役（8 条）
+
+| 规则 | 为什么不再需要 |
+| --- | --- |
+| `has-backdrop-blur` | lens 用 WebGL 采样，不用 `backdrop-filter`（只有降级路径用 `blur()`） |
+| `has-parent-contrast` | 父层 `contrast()` 是纯 CSS 玻璃的技巧，WebGL 不需要 |
+| `has-diagonal-inset` | 对角高光同上 |
+| `drop-shadow-follows-height` | 玻璃边缘阴影跟随高度，是那份静态 CSS 的约束 |
+| `glass-box-sizing` | `.glass` 专属盒模型 |
+| `nested-white-space-reset` | `.glass` 内部空白重置 |
+| `demo-has-card` | 示例页结构断言（新 demo 里没有「卡片」这个概念） |
+| `preview-image-size` | 预览图指纹，lens 不做截图比对 |
+
+### 7.2 改对象（4 条，归 lens-ui 执行，本仓库不重复实现）
+
+`demo-no-script` / `demo-references-css` / `demo-no-hardcoded-text-color` / `demo-no-hardcoded-color`
+
+这 4 条语义不变，检查对象从本仓库的 `examples/glass-demo.html`（已删除）换成 **lens-ui 仓库内的 `dist/css/demo.html`**。归 lens-ui 执行：文件在那边，路径只有那边能解析；在本仓库写一份指向 `../lens-ui/dist/...` 的检查只会在别人克隆时炸。
+
+> **现状（2026-12-15 核对）：未落地。** lens-ui 的 `tests/` 里没有这 4 条对应的断言，所以它们现在哪里都没在跑。
+
+### 7.3 待落地：搬进 lens-ui 的通用纪律（18 条）
+
+> ⚠️ **这 18 条目前一条都不生效。** 本仓库的 `scripts/verify.mjs` 已随纯 CSS 玻璃方案删除；lens-ui 那边 `tests/` 现有 4 个文件（`css-readers` / `named-exports` / `runtime-invariants` / `single-source`，21 个用例），逐条 grep 后**没有任何一条命中下表里的规则名**。这张表是**待办清单**，不是能力清单。
+
+| 规则 | 拦什么 | 为什么值得留 |
+| --- | --- | --- |
+| `no-transition-all` | `transition: all` | 阴影/边框全部重算，卡且脏 |
+| `css-braces-balanced` | 括号不平衡 | 一处漏括号整份样式失效 |
+| `css-known-properties` | 拼错的属性名 | 拼错不会报错，只会静默不生效 |
+| `no-svg-filter-url` | `url(#filter)` 引用 | 本项目已证明那条路渲染不出弯折 |
+| `outline-color-not-hardcoded` | `outline: … #hex` | **正是焦点环那个坑**：颜色写死后宿主主题适配失效 |
+| `theme-block-no-hardcoded-color` | 主题块里写死颜色 | 深色模式会漏 |
+| `required-css-vars` | 必需变量缺失 | 改成验 `--lg-*` 的必需集 |
+| `required-files` | 仓库必需文件缺失 | 改成 lens 的目录结构 |
+| `repo-only-files` | 仓库里混入不该提交的产物 | 同上 |
+| `no-local-paths` | 文档写死本机路径 | 换机即失效 |
+| `readme-no-line-counts` | README 写「XX 行」 | 必然过期 |
+| `readme-image-exists` / `readme-image-shipped` | 文档引用的图不存在 / 没进 `files` | 发布后图挂（本仓库现在没有图片，规则仍适用） |
+| `license-consistency` | LICENSE 与文档声明不一致 | **本轮的起因就是许可证** |
+| `scripts-files-consistency` | `package.json` 的 script 指向不存在的文件 | 假绿 |
+| `no-shell-string-exec` | 字符串拼接执行 shell | 注入面 |
+| `readme-single-electron-version` | 同一份文档写两个 Electron 版本 | 版本单源 |
+| `no-bare-var-aliases` | 裸别名 `--w` / `--h` / `--r` / `--tr` | 会继承进子树、遮蔽宿主同名变量；lens 侧改成验「除 `--lg-*` 外不定义全局变量」 |
+
+### 7.4 建议新增（1 条，尚未实现）
+
+| 规则 | 拦什么 | 为什么 |
+| --- | --- | --- |
+| `stage-not-on-root` | `.lg-stage` 出现在 `body` / `html` 上，或宿主内容被塞进 stage | §2.1 的接管清单是这次迁移最容易踩的坑：把舞台放到 body 上，`border:0` 和 `outline:none!important` 会直接打穿整个 shadcn 界面 |
+
+**合计：30 = 18（待落地）+ 8（退役）+ 4（改对象）；另有 1 条建议新增。**

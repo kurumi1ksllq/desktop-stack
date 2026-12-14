@@ -1,30 +1,25 @@
 {
   "name": "@kurumi1ksllq/desktop-stack",
-  "version": "2.0.2",
-  "description": "液态玻璃 + 桌面应用技术栈：可直接抄的纯 CSS 样式、实测踩坑、Electron 环境坑",
+  "version": "3.0.0",
+  "description": "桌面应用技术栈选型：一套定死的版本组合 + 实测踩坑 + Electron 环境坑。视觉层用 @lens/core（MIT），缺的组件走 shadcn/ui",
   "type": "module",
   "files": [
-    "styles",
-    "examples",
+    "docs",
+    "db",
     "scripts",
     "README.md",
-    "LICENSE",
-    "THIRD-PARTY-NOTICES.md"
+    "LICENSE"
   ],
   "exports": {
-    "./styles/liquid-glass.css": "./styles/liquid-glass.css",
     "./package.json": "./package.json"
   },
   "scripts": {
-    "verify": "node scripts/verify.mjs",
-    "selftest": "node scripts/verify.selftest.mjs",
     "selftest:release": "node scripts/release-check.selftest.mjs",
     "release-check": "node scripts/release-check.mjs",
-    "pack:check": "node scripts/pack-check.mjs",
-    "check:render": "node scripts/check-render.mjs",
-    "shot": "node scripts/shot.mjs",
     "selftest:cleanup": "node scripts/release-check.selftest.check.mjs",
-    "check:ps": "node scripts/ps-parse-check.mjs"
+    "check:ps": "node scripts/ps-parse-check.mjs",
+    "test:db": "node --test db/*.test.mjs",
+    "test": "node --test db/*.test.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -33,14 +28,14 @@
     "access": "public"
   },
   "keywords": [
-    "liquid-glass",
-    "glass",
-    "css",
     "electron",
     "design-system",
-    "desktop"
+    "desktop",
+    "tailwind",
+    "shadcn",
+    "lens-ui"
   ],
-  "license": "GPL-2.0",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kurumi1ksllq/desktop-stack.git"
