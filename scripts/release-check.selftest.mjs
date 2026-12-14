@@ -9,14 +9,16 @@
  *
  * 注入判定的能力边界（写清楚，免得以后误以为这条测得比实际多）：
  * 行为层只能观察「有没有多出来的输出行」——脚本的诊断行以 `[release]` 或 `  - ` 开头。
- * 但 `execSync` 会把被注入命令的 stdout 捕获进变量、并不打印，所以**行为层看不见注入**。
- * 因此「一个字符都不执行」这条由 `verify.mjs` 的静态契约保证：
- * scripts/ 下不得出现 `execSync(`，git 调用必须是 execFileSync 数组参数。
+ * 但走 shell 的同步执行会把被注入命令的 stdout 捕获进变量、并不打印，所以**行为层看不见注入**。
+ * 因此「一个字符都不执行」这条由本文件末尾的静态契约断言保证（见「静态契约」一节）：
+ * scripts/ 下不得出现 execSync，git 调用必须是 execFileSync 数组参数。
+ * 这条断言原先住在 `scripts/verify.mjs` 里；那个文件随「纯 CSS 玻璃」门禁一起删除，
+ * 断言本身仍然需要，于是挪到这里（否则这条能力会静默失效，而注释还在说它在）。
  * 这里的两个载荷用例只负责「带元字符的版本号/tag 名会走拒绝路径，且不炸」。
  *
  * 仓库本身不会被改动。
  */
-import { mkdtempSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -25,7 +27,7 @@ const root = resolve(import.meta.dirname, '..');
 const script = join(root, 'scripts', 'release-check.mjs');
 
 /** 临时目录前缀；本脚本结束时应当一个都不剩（issue #49） */
-const TMP_PREFIX = 'glass-release-';
+const TMP_PREFIX = 'desktop-stack-release-';
 const countStray = () =>
   readdirSync(tmpdir()).filter((n) => n.startsWith(TMP_PREFIX)).length;
 
@@ -210,6 +212,30 @@ if (!noLeak) {
   failed++;
   console.error(`[release-selftest] FAIL  临时目录不泄漏：本次新增了 ${leakedCount} 个 ${TMP_PREFIX}* 在 ${tmpdir()}`);
   console.error(`  跑之前 ${strayBefore} 个，跑之后 ${strayAfter} 个`);
+}
+
+// —— 静态契约：注入面必须是零 ——
+//
+// 「带元字符的版本号/tag 名不会被执行」这条，行为层测不到（见文件头的能力边界）。
+// 它靠的是一个静态事实：scripts/ 下所有 git 调用都是 execFileSync + 数组参数，
+// 没有任何一处走 shell。这条断言原先在 scripts/verify.mjs 里，那个文件已随迁移删除，
+// 所以在这里补回来 —— 不能只留一句注释说「由别处保证」，而别处已经不存在了。
+{
+  const offenders = [];
+  for (const f of readdirSync(join(root, 'scripts')).filter((n) => n.endsWith('.mjs'))) {
+    const src = readFileSync(join(root, 'scripts', f), 'utf8');
+    // 注意：这两条的正则和提示文案都不能把「被禁的那段字面量」写进本文件，
+    // 否则本文件会命中自己（第一版就踩了这个坑）。提示文案一律不含那个字面量。
+    if (/execSync\s*\(/.test(src)) offenders.push(`${f}: 用了同步 shell 执行`);
+    if (/shell:\s*true/.test(src)) offenders.push(`${f}: 显式开启了 shell 选项`);
+  }
+  const ok = offenders.length === 0;
+  rows.push({ name: '静态契约：scripts/ 无 shell 执行面', ok, exit: null });
+  if (!ok) {
+    failed++;
+    console.error('[release-selftest] FAIL  静态契约：scripts/ 无 shell 执行面');
+    for (const o of offenders) console.error('  - ' + o);
+  }
 }
 
 console.log('[release-selftest] 用例：');

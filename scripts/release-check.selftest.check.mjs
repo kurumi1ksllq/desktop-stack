@@ -9,7 +9,7 @@
  *   - 这条路径守的是 process.on('exit') 的兜底清扫，正常跑测不到
  *
  * 三条判据：
- *   1. 正常跑一遍 release-check.selftest.mjs：exit 0，%TEMP%/glass-release-* 不增加
+ *   1. 正常跑一遍 release-check.selftest.mjs：exit 0，%TEMP%/desktop-stack-release-* 不增加
  *   2. 崩溃注入（子进程里 mkdtemp 后立刻 throw，**不登记**）：进程必须崩，
  *      但 exit 钩子要按前缀把目录收走 —— 这就是修复本身
  *   3. 对照（子进程里 mkdtemp 后 throw，且移除 exit 钩子）：必须残留 —— 证明判据 2 不是恒真
@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 
 const root = resolve(import.meta.dirname, '..');
 const selftest = join(root, 'scripts', 'release-check.selftest.mjs');
-const PREFIX = 'glass-release-';
+const PREFIX = 'desktop-stack-release-';
 const stray = () => readdirSync(tmpdir()).filter((n) => n.startsWith(PREFIX));
 const cleanAll = () => { for (const n of stray()) rmSync(join(tmpdir(), n), { recursive: true, force: true }); };
 
@@ -47,7 +47,7 @@ function crashScript(withHook) {
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-const PREFIX = 'glass-release-';
+const PREFIX = 'desktop-stack-release-';
 const stray = () => readdirSync(tmpdir()).filter((n) => n.startsWith(PREFIX));
 
 // 与 release-check.selftest.mjs 同款兜底：按前缀清扫

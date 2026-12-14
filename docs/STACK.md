@@ -1,6 +1,7 @@
-# 技术栈定稿 v4
+# 技术栈定稿 v5
 
-> **v4（2026-12-10）改动**：① 玻璃方案由 ui-kit 的 `feDisplacementMap` 改为 desktop-stack 纯 CSS（折射已被本仓库实测否掉），许可证随之统一为 **GPL-2.0**；
+> **v5（2026-12-15）改动**：视觉层由 desktop-stack 第二代纯 CSS 玻璃换成 **`@lens/core`（MIT）** —— 第二代那份 CSS 改编自 GPL-2.0 上游，是许可证硬伤；换掉后**本仓库整体从 GPL-2.0 改回 MIT**。折射改用 WebGL 实时采样（§2.2），组件映射与旧方案迁移见 [`LENS-UI.md`](LENS-UI.md)。
+> **v4（2026-12-10）改动**：① 玻璃方案由 ui-kit 的 `feDisplacementMap` 改为纯 CSS（该方案已于 v5 被替换）；许可证当时随之改为 GPL-2.0，v5 已改回 MIT；
 > ② 版本号全部联网核实，React Router 升 v8.5.4、补上 TypeScript 7.0.2；③ `migrate.ts` 补构建期内联（事务原本就有，v3 记载有误）；④ Electron 内实跑见 §7。
 
 > 2026-12-07 实测：注册表版本 + 源码逐行核对 + 本地跑通。
@@ -14,7 +15,7 @@
 |---|---|---|
 | D1 | 本应用**没有远程 API**，全部数据在本地（`node:sqlite`） | §3 |
 | D2 | **无代码签名证书，只做 Windows（x64），不接自动更新** | §7 |
-| D3 | 玻璃面板：顶栏 1 + dock 1 + 卡片若干。**不再有「同屏折射面 ≤ 8」的限制**（那是折射贴图方案的约束，纯 CSS 无烘焙开销）；但每层 `backdrop-filter` 仍要 GPU 合成，同屏几十个会掉帧 | §2.2 |
+| D3 | 玻璃面板：顶栏 1 + dock 1 + 卡片若干。**一个窗口只用一个 stage**——同页可见 stage 超过 **6** 个时，超出者会被 GPU 预算挤成降级效果（默认按离视口中心远近淘汰，可监听 `onBudget('denied', {limit, visible})`，或用 `eviction:'insertion'` 改先到先得） | §2.2 |
 
 ---
 
@@ -34,7 +35,7 @@
 
 `BrowserWindow`：`contextIsolation: true` / `nodeIntegration: false` / `sandbox: true` / `webSecurity: true`，preload 用 `preload.cjs`。四条配套：
 
-1. **CSP** 生产写死 `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'`。`data:` 是玻璃位移贴图用的，不能删。开发环境另放宽（Vite HMR 要 `ws:`）。
+1. **CSP** 生产写死 `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'`。`data:` 已**不再是玻璃必需**（第二代纯 CSS 用 `data:` 内联位移贴图，换成 lens 的 WebGL 画布后不再需要），但 favicon / 内联图标仍用它，保留。开发环境另放宽（Vite HMR 要 `ws:`）。
 2. **导航拦截**：`will-navigate` 与 `setWindowOpenHandler` 一律 deny，外链走主进程 `shell.openExternal`。
 3. **IPC 白名单 + 入参校验**：channel 在 `packages/shared` 登记，payload 过同一份 Zod schema（渲染端共用）。**未登记的 channel 直接抛错**。
 4. **preload 只暴露函数**：禁止 `exposeInMainWorld('ipc', ipcRenderer)`。
@@ -46,90 +47,66 @@
 | 层 | 来源 | 负责 |
 |---|---|---|
 | 基础件 | shadcn/ui CLI（`shadcn@4.24.1`） | 结构、键盘、焦点、表单校验 |
-| 视觉资产 | `desktop-stack/styles/liquid-glass.css`（纯 CSS，GPL-2.0，见 §2.2） | 液态玻璃材质 |
+| 视觉资产 | **`@lens/core`**（MIT，零框架） | WebGL 实时折射、玻璃表面、弹性物理 |
+| 高质感控件 | **`@lens/react`** 或 `@lens/css`（MIT） | 18 个交互件（按钮/开关/滑杆/标签页/选择器…） |
 
 - **禁止**再引入 ui-kit 的 React 封装（`.theme-neutral` / `tokens.css`）—— ui-kit 已是 desktop-stack 的前身，旧包内容全部移除。
-- glass 需要的基础行为（字体平滑、焦点环、滚动条、reduced-motion）**用 shadcn 变量承载**；`.glass` 的焦点环走自己的 `--glass-focus-ring`，两者不冲突（命名空间不重叠）。
-- 玻璃样式不依赖 npm、不依赖 GitHub —— 单文件拷进仓库即可。
+- lens 需要的基础行为（字体平滑、滚动条、reduced-motion）**用 shadcn 变量承载**；`--lg-*` 与 shadcn 的 `--radius`/`--border` **变量零撞名**。但**规则会撞**：`.lg-stage` 内部会接管 `button` / `input` / `[tabindex]` 的 `border`、字体与 `:focus` 环（含一条 `outline:none!important`），所以舞台不能放在 `body` 上、宿主内容也不要塞进舞台 —— 接管清单与豁免写法见 [`LENS-UI.md`](LENS-UI.md) §2.1。
+- **分工原则**：shadcn 管结构和可访问性，lens 管材质和弹性手感。**lens 没有的件一律从 shadcn 拿**，不要自己写。完整映射见 [`LENS-UI.md`](LENS-UI.md)。
 
-### 2.2 液态玻璃
+### 2.2 玻璃材质（lens-ui）
 
-**结论：用 desktop-stack 的纯 CSS 方案，不用 ui-kit 的 `feDisplacementMap` 折射。**
+**结论：视觉层用 `@lens/core`。它用 WebGL 画布做真实折射，不是 CSS 近似。**
 
-**为什么换掉**（这一节 2026-12-10 重写，替换掉原来"从 ui-kit 拷 `refraction.ts`"的整段）：
+**沿革**（这一段是历史，避免重复踩坑）：
 
-`ui-kit` 是 `desktop-stack` 的**前身**（`desktop-stack/README.md:547-562`：仓库原名 `ui-kit`，
-2026-12-08 起改为纯 CSS 技术栈仓库，旧 npm 包内容全部移除）。前身那套折射引擎
-在本仓库里被实测否掉了：
+本仓库试过三代方案，前两代都被实测否掉：
 
-| 测试项 | 结果 |
-|---|---|
-| `backdrop-filter: url(#lg-2)` 写入 | ✅ 写入成功，`getComputedStyle` 能读到 |
-| `feImage` 的 `href` | ✅ `data:image/png;base64,...` 正常 |
-| `feDisplacementMap` 的 `scale` | ✅ 148.5 |
-| **实际渲染** | ❌ **没有任何弯折，和纯 blur 一样** |
-| 四个参数变体（原始 / 超采样尺寸 / 默认 preserveAspectRatio / 手写 2×2 图） | ❌ 全部无效 |
+| 代 | 方案 | 结果 |
+|---|---|---|
+| 第一代 | SVG `feDisplacementMap` + `backdrop-filter: url(#f)` | ❌ 参数全部写入成功、`getComputedStyle` 能读到，但**实际渲染零弯折**，与纯 `blur()` 无法区分。四组参数变体（原始 / 超采样 / 默认 preserveAspectRatio / 手写 2×2 图）全部无效；对照组证明 Chromium 支持该属性，问题出在烘焙的位移贴图本身 |
+| 第二代 | 纯 CSS（`blur()` + 父层 `contrast()` + 5 层 inset 阴影） | ⚠️ 能看，但**数学上零位移**——只是模糊边缘被对比度放大形成的明暗过渡。且**改编自 GPL-2.0 上游**，会让整个项目被传染 |
+| **第三代（当前）** | **`@lens/core`：WebGL 采样 + 实时折射** | ✅ 真位移。Electron 45.7.0 实测 `gpu: "active"`、`webglReady: true`、0 错误 |
 
-对照组证明 Chromium **支持** `backdrop-filter: url(#f)`（2×2 手写图在独立 `<filter>` 里能出效果），
-所以问题出在烘焙出来的位移贴图本身。证据见 `desktop-stack/preview/refraction-vs-blur.png` 的 B 面板。
+**为什么换到第三代**：不只是效果，**许可证是硬伤** —— 第二代那份 CSS 改编自
+`gitee.com/greyd097/yzrt`（GPL-2.0），会把整个产品拖成 GPL-2.0。`@lens/core` 是 MIT。
 
-**现在用什么**：`desktop-stack/styles/liquid-glass.css` —— 单文件、零依赖、零 JS、
-纯 CSS（`backdrop-filter: blur()` + 父层 `filter: contrast()` + 5 层 inset 阴影 + 45° 对角高光）。
-
-同时要接受它的**口径**（`README.md` §0）：
-
-> 本方案**不做真实折射**。它只有各向同性的 `blur()` 和父层逐像素的 `contrast()`，
-> 数学上不产生任何位移；"液态"观感来自模糊边缘被对比度放大后形成的明暗过渡。
-
-**怎么接**：
+**怎么接**（原生 HTML / `@lens/css`；React 版见 [LENS-UI.md](LENS-UI.md) §5.3）：**不要把 `body` 当舞台** —— 舞台是独立背景层，宿主内容在它之上，只有 lens 控件进舞台（`pointer-events` 会继承，舞台内的控件要重新开启）：
 
 ```html
-<body class="glass-page">          <!-- 背景必须有明暗变化，纯色上玻璃会退化成灰方块 -->
-  <div class="glass-stage">        <!-- 对比度放大层，必须包住玻璃 -->
-    <button class="glass glass--pill" type="button">Get started</button>
+<div class="lg-stage" data-scene="aurora" data-lens-stage
+     style="position:fixed;inset:0;z-index:0;pointer-events:none">
+  <div style="pointer-events:auto">
+    <button data-lens="button" data-label="Get started">Get started</button>
   </div>
-</body>
+</div>
+<main style="position:relative;z-index:1"><!-- shadcn / Tailwind 内容，不进 .lg-stage --></main>
 ```
 
 | 项 | 内容 |
 |---|---|
-| 落位 | `packages/ui/src/styles/liquid-glass.css`，在 `@source` 之后引入 |
-| 引入顺序 | **先 shadcn 变量，再 `liquid-glass.css`**（它定义了 `--glass-*`，与 shadcn 的 `--radius` / `--border` 零撞名，已逐行核过） |
-| 预设 | `glass--icon` 100×100 / `glass--pill` 320×100 / `glass--card` 320×180 / `glass--chip` 96×36 |
-| 控件 | **只用原生 `<button class="glass">`**。`div + role="button" + tabindex` 不响应 Enter/Space（WCAG 2.1.1 失败），`.glass` 已带 `appearance/font/margin/padding` 复位 |
-| 尺寸 | `.glass` 是 `box-sizing: border-box`，预设值就是真实外框，不随宿主 reset 漂移 |
-
-**三条硬约束**（都是实测过的）：
-
-1. **同屏折射面不设上限，但要克制**。纯 CSS 方案没有烘焙开销，不再有"同屏 ≤ 8 个"的限制
-   （那是折射贴图方案的限制）。但每层 `backdrop-filter` 仍要 GPU 合成，同屏几十个会掉帧。
-2. **`contrast(3)` 会把文字色夹向端点**：`c' = clamp(2.7c − 1, 0, 1)`，只有 `c ∈ [0.37, 0.74]`
-   这一段是渐变。所以**文字色不能凭感觉选**，要按公式算 —— 定稿用的两个值：
-   亮色 `--glass-text: #3e3e3e` / `--glass-text-muted: #7f7f7f`，
-   暗色 `#f5f5f5` / `#969696`（对底实测 5.56:1）。
-   **任何品牌色放进 `.glass-stage` 都会被推向端点**，要强调色只能放在 stage 之外。
-3. **`.glass-stage` 的 `filter` 会让内部的 `position: fixed` 变成相对 stage 定位**。
-   下拉、toast、全屏遮罩必须渲染到 `.glass-stage` 之外（portal / 顶层容器）。
+| 引入 | `@import "@lens/core/tokens.css";` 然后 `@import "@lens/core/components.css";`（放在 Tailwind 与 shadcn 变量之后） |
+| 舞台 | 玻璃控件必须在 `.lg-stage` **里面**才有折射；放外面就是普通背景 |
+| 舞台边界 | `.lg-stage` 会接管其子树的 `button`/`input`/`[tabindex]`：`border:0`、`font`、`:focus-visible` 环、指针模式下 `outline:none!important`。所以舞台只包 lens 控件，宿主内容放在舞台外；接管清单与豁免写法见 [`LENS-UI.md`](LENS-UI.md) §2.1 |
+| 数量 | **一个窗口只用一个 stage**。一页超过 6 个 stage，超出者会被 GPU 预算挤成降级效果（按「可见面积 − 0.01×距视口中心距离」排序，可监听 `onBudget('denied', {limit, visible})`，或用 `eviction:'insertion'` 改先到先得） |
+| 降级 | 无 WebGL 时自动退成 `blur(9.76px)` + 半透明白底，不会白屏 |
+| 依赖 | 零框架。`@lens/css` 给原生 HTML，`@lens/react` 给 React |
 
 **许可证**：
 
-- `desktop-stack` 是 **GPL-2.0**，因为它改写自 `gitee.com/greyd097/yzrt` 的「纯CSS液态玻璃」，
-  而上游根目录的 `LICENSE` 是 GPL v2 全文（不是 MIT —— 早期 `THIRD-PARTY-NOTICES.md` 写错过，已修正）。
-- 所以**本项目整体是 GPL-2.0**。保留 `THIRD-PARTY-NOTICES.md` 原文与上游版权行
-  （`Copyright (c) greyd097`）。
-- 原来那两条 MIT 上游链条（`dashersw/liquid-glass-js`、`guanmo-ai/ui-moments`）里，
-  **`dashersw` 那条随 `refraction.ts` 一起删了**，代码已不在仓库里；
-  `guanmo-ai/ui-moments` 仍在用（§4.4），继续按 MIT 署名。
+- `@lens/core` / `@lens/css` / `@lens/react` 都是 **MIT**。
+- 删除第二代纯 CSS 玻璃后，**本仓库整体也从 GPL-2.0 改回 MIT**（传染源消失）。
+- 沿革与已移除的第三方代码见 [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md)。
 
-> 玻璃的原理、参数全表、七个坑、无障碍处理，见 **[GLASS.md](GLASS.md)**；样式文件本身是 `styles/liquid-glass.css`。
+> 组件分工、18 个控件的映射表、从旧方案迁移的对照、以及旧自检 30 条规则的去向，见 **[LENS-UI.md](LENS-UI.md)**。
 
 ### 2.3 样式
 
 - Tailwind CSS v4（4.3.5），CSS 变量配置，无 `tailwind.config.ts`。
 - monorepo 必做：应用 CSS 里 `@source "../../packages/ui/src";`。
-- 引入顺序固定：**先 shadcn 变量，再 `liquid-glass.css`**。
-  玻璃只用 `--glass-*` 前缀的变量，与 shadcn 的 `--radius` / `--border` 零撞名（已逐行核过），所以顺序影响的只是 Tailwind 的基础变量何时就位，不涉及互相覆盖。
-  细节见 **[GLASS.md](GLASS.md)**。
+- 引入顺序固定：**Tailwind → shadcn 变量 → `@lens/core/tokens.css` → `@lens/core/components.css`**。
+  `--lg-*` 与 shadcn 的 `--radius` / `--border` 零撞名（已逐行核过），所以**变量层面顺序无所谓**；这条顺序真正的意义是：`components.css` 里有元素级规则（`.lg-stage button{border:0}` 等，见 [LENS-UI.md](LENS-UI.md) §2.1），同特异性时后写者胜，因此 lens 放最后、宿主豁免规则放 lens 之后才稳定。**「顺序无关」不等于「不互相覆盖」**：`.lg-stage button`（0,1,1）会压过 Tailwind 的 `.border`（0,1,0），顺序救不了。
+  细节见 **[LENS-UI.md](LENS-UI.md)** §5.2。
 
 ### 2.4 路由 / 状态 / 表单
 
@@ -283,7 +260,7 @@ GSAP（翻转要收费 Flip 插件、授权非纯 MIT）、React Spring（与 mo
 |---|---|
 | 环境变量 | Zod + dotenv 手写 `env.ts` |
 | 错误转发 | preload 自定义 IPC → 主进程写 electron-log（preload 不引 electron-log） |
-| 组件工作台 | Ladle 5（`@ladle/react` 5.1.1；npm 上的 `ladle` 是无关同名包）。玻璃 story 复用上游 `Glass.stories.tsx` 改路径 |
+| 组件工作台 | Ladle 5（`@ladle/react` 5.1.1；npm 上的 `ladle` 是无关同名包）。玻璃 story 用 lens 自己的件写（`@lens/react` 的组件，或 `@lens/css` + `data-lens="*"` 属性）；上游 `Glass.stories.tsx` 已随 ui-kit 删除，没有可复用的 story |
 | 包体积 | 暂不引；需要时 `rollup-plugin-visualizer ^7` |
 
 ---
@@ -341,47 +318,49 @@ app.whenReady().then(() => {
 
 期望 `node:sqlite OK { v: 'ok' }`。**不过就换 better-sqlite3**（代价：asarUnpack + 每平台原生编译 + `pnpm approve-builds` 放行构建脚本）。必须从终端启动才能看到 `console.log`（GUI 拉起时 stdout 会丢），打包后的验证一律走 ③。
 
-### ② 液态玻璃能不能渲染（**已实测通过**）
+### ② lens 玻璃能不能渲染（**已实测通过**）
 
-> **2026-12-10 实测通过**（当时为 Electron 45.3.3 / Chrome 156.0.8078.100 / Node 24.22.3 / Windows x64；版本口径见 §7-①）：
+> **2026-12-15 实测通过**（Electron 45.7.0 / Chrome 156.0.8078.129 / Node 24.23.0 / Windows x64；版本口径见 §7-①）：
+>
+> 用指南 §1.1 的安全基线（`contextIsolation:true` / `nodeIntegration:false` /
+> `sandbox:true` / `webSecurity:true`）从 `file://` 加载 `dist/css/demo.html`：
 >
 > ```json
-> "glassStyle": {
->   "pillBox": [366, 81, 320, 100],   // border-box 生效，就是声明的 320×100
->   "backdrop": "blur(2px)",          // backdrop-filter 生效
->   "stageFilter": "contrast(3)",     // 父层对比度生效
->   "glassBoxSizing": "border-box",
->   "glassCount": 4,
->   "interactiveTagOk": true          // 可聚焦的都是原生 <button>
+> {
+>   "buttons": 1, "switches": 1, "sliders": 1, "placeholders": 0,
+>   "canvases": 1,
+>   "gpu": "active",          // WebGL 在跑
+>   "webglReady": true,       // 舞台拿到了 webgl-ready 类
+>   "errors": []              // 零 console 错误
 > }
 > ```
 >
-> 玻璃开 / 关两张对照图（`shot-normal.png` 70,837B vs `shot-noglass.png` 67,829B）**肉眼可辨**：
-> 关掉后背景网格是直的，开着时玻璃边缘的网格被压弯 —— 这就是「液态」和「磨砂」的分界。
+> **`file://` 下的 ES module 在 Electron 里能加载**（这点与普通 Chrome 不同 ——
+> Chrome 浏览器会以 CORS 拦掉 `file://` 的模块脚本，Electron 不拦）。
+> 严格 CSP `script-src 'self'` 下同样通过。**不需要额外的 IIFE/经典脚本产物。**
 >
-> **踩坑记录**：Electron GUI 起不来的一个常见真因是
-> **`%APPDATA%\Electron` 这个默认 profile 坏了**，不是版本、不是沙箱、不是编码。
-> 症状：`app.whenReady()` 之前 `0xC0000005 @ 0x7f25c2b`，6 次偏移完全相同。
-> 解法：**加 `--user-data-dir=<新目录>`**，立刻正常。
-> 顺带复现了本文档 §7-② 的坑 B：`capturePage()` 不带 region 抛 `UnknownVizError`（当时为 Electron 45.3.3，至今未变）。
+> **踩坑记录**：Electron GUI 起不来的常见真因之一是默认 profile 坏了
+> （`%APPDATA%\Electron`）。症状：`app.whenReady()` 之前 `0xC0000005`，多次偏移完全相同。
+> 解法：`--user-data-dir=<新目录>`。
+> 本次另遇到一个不同真因：**进程沙箱在本机受限时会崩 `0x80000003`**，
+> 加 `--no-sandbox` 才起得来（注意这与 `webPreferences.sandbox: true` 是两回事，
+> 后者仍应开启）。排查时先分辨是哪一种。
 
+铺一张有明暗变化的背景，放一个 `.lg-stage` 和若干 lens 控件。**看不到边缘弯折 = WebGL 没起来**。排查顺序：
 
-铺一张有明暗变化的背景（网格 / 渐变 / 图片），放一个 `.glass`。**看不到边缘明暗过渡 = 效果没起来**。排查顺序：
+1. **`<canvas class="lg-canvas">` 在不在**——没有 canvas 说明 `createGlassSystem` 没跑（检查是否 import 了入口并调了 `mount`）；
+2. **`canvas.dataset.gpuState` 是不是 `active`**——取值只有 `active` / `idle` / `suspended` / `restoring`（**没有 `fallback`**）。`suspended` 是被 GPU 预算挤掉或 context 丢失、`restoring` 是 context 正在恢复；**`idle` 有两种成因**：没有 WebGL（此时 `.lg-stage` 同时带 `fallback` 类），或被预算挤掉（此时 `.lg-stage` 不带 `fallback`，`onBudget` 会收到 `denied`）；
+3. **`.lg-stage` 有没有 `webgl-ready` 类**——有才是真渲染，没有是 CSS 降级；
+4. **场景有明暗变化吗**——`data-scene="aurora"` 等预设提供背景；纯色底上折射看不出来；
+5. **控件在 stage 里面吗**——放 stage 外面没有折射，只是普通背景。
 
-1. **背景是不是纯色**——纯色上玻璃只会变成一块灰方块（§2.2 与 GLASS.md 坑 1）；
-2. **`.glass-stage` 在不在**——`filter: contrast(3)` 是"液态"的来源，没有它只有磨砂；
-3. **`contrast()` 有没有放到玻璃自己身上**——必须放父层，放自己身上会把高光一起放大，发脏；
-4. **玻璃内的文字色是否真的经过了 `contrast()` 的重新映射**——见 §2.2 的文字色公式；
-5. 计算样式确认：`getComputedStyle(el).backdropFilter` 应是 `blur(2px)`，`getComputedStyle(stage).filter` 应是 `contrast(3)`。
-
-> 下面这份是本仓库实测到的取值（当时为 Electron 45.3.3，版本口径见 §7-①），可直接对照：
-
-```json
-{ "pillBox": [366, 81, 320, 100], "backdrop": "blur(2px)", "stageFilter": "contrast(3)",
-  "glassBoxSizing": "border-box", "glassCount": 4, "interactiveTagOk": true }
-```
-
-对照图：本仓库 `preview/glass-demo.png`。
+> 快速自检（在 DevTools Console 里贴）：
+>
+> ```js
+> const c = document.querySelector('canvas.lg-canvas');
+> ({ canvas: !!c, gpu: c?.dataset.gpuState, ready: document.querySelector('.lg-stage')?.classList.contains('webgl-ready') })
+> // 期望 { canvas: true, gpu: "active", ready: true }
+> ```
 
 ### ③ 打包后能不能启动
 
@@ -411,7 +390,7 @@ pnpm build && electron-builder --dir
 
 ### ⑤ Electron 升级自检（每季度）
 
-`pnpm run selfcheck` = ①③ + `pnpm why` 断言 + Playwright 冒烟 +（若已装 motion）motion/React 兼容性，CI 每个 PR 也跑。升级以季度例行为主；**Chromium 高危安全公告可破例只升 patch**。
+`pnpm run selfcheck` 是**应用侧**要自己搭的聚合命令（①③ + `pnpm why` 断言 + Playwright 冒烟 +（若已装 motion）motion/React 兼容性），本仓库没有这个 script（`package.json` 只有 `test:db` / `selftest:release` / `selftest:cleanup` / `release-check` / `check:ps` / `test`），CI 也不跑它。升级以季度例行为主；**Chromium 高危安全公告可破例只升 patch**。
 
 ---
 
@@ -421,9 +400,9 @@ pnpm build && electron-builder --dir
 
 | # | 事实 | 依据 | 处理 |
 |---|---|---|---|
-| ~~V2~~ | ~~`render()` 在水合前跳过、`attachLiquidGlass()` 只同步调一次~~ | ✅ **已失效**：`refraction.ts` / `use-glass.ts` 随 ui-kit 路线一起删除（§2.2），当前用纯 CSS，无 JS 挂载问题 | 无 |
-| ~~V3~~ | ~~`config` 只在挂载时读一次~~ | ✅ **已失效**：同上，纯 CSS 方案没有 `config` 概念，改样式变量即时生效 | 无 |
-| ~~V4~~ | ~~ui-kit `tokens.css` 与 shadcn 撞名~~ | ✅ **已规避**：纯 CSS 方案只用 `--glass-*` 前缀，与 shadcn 的 `--radius`/`--border` 零撞名（已逐行核过，§2.2） | 无 |
+| ~~V2~~ | ~~`render()` 在水合前跳过、`attachLiquidGlass()` 只同步调一次~~ | ✅ **已失效**：`refraction.ts` / `use-glass.ts` 随 ui-kit 路线一起删除（§2.2）。现在 canvas 由 `createGlassSystem` 在调用时同步创建，不存在"水合前后两套 DOM 竞争"这一步 | 无 |
+| ~~V3~~ | ~~`config` 只在挂载时读一次~~ | ✅ **已失效**：ui-kit 的 `config` 概念随包删除；lens 的材质/场景走 `setMaterial()` / `setScene()`，改完即时生效 | 无 |
+| ~~V4~~ | ~~ui-kit `tokens.css` 与 shadcn 撞名~~ | ✅ **已规避**：lens 的变量一律 `--lg-*`（`--lg-color-*` / `--lg-radius-*` / `--lg-space-*` / `--lg-surface-*` …），与 shadcn 的 `--radius`/`--border` 零撞名（§2.2） | 无 |
 | ~~V5~~ | ~~`presets.ts` 0.96 与 `tokens.css` 0.97 不一致~~ | ✅ **已失效**：`presets.ts` 随 ui-kit 删除；按下反馈统一取 **0.97**（§4.2） | 无 |
 | ~~V8~~ | ~~`migrate.ts` 全文无事务~~ | ✅ **记载有误 + 已补全**：事务原本就有（见 §3.3② 更正），本轮补的是构建期内联；8 条判据实测通过 | 无 |
 | V9 | 协议名 `openai-completions` 拼写正确（不是 `openai-compatible`） | 上游枚举核对 | 照抄即可 |
@@ -432,10 +411,10 @@ pnpm build && electron-builder --dir
 
 | # | 未确认的事 | 风险 | 怎么验 |
 |---|---|---|---|
-| ~~V1~~ | ~~`.lg` 自带背景可能挡住折射~~ | ✅ **已失效**：纯 CSS 方案没有 `attachLiquidGlass`，也没有"挂折射的容器"这一层 | 无 |
+| ~~V1~~ | ~~`.lg` 自带背景可能挡住折射~~ | ✅ **已失效**：折射由 `canvas.lg-canvas`（`position:absolute; inset:0; z-index:-1`）承担，`.lg-stage` 只是它的定位父级，没有"自带背景挡住折射"这一层 | 无 |
 | ~~V6~~ | ~~db.ts 全场景未复跑~~ | ✅ **已实测（2026-12-10，当时为 Electron 45.3.3）**：`node:sqlite` 建表/插入/查询全通，内置 Node 是 **24.22.3**。`db.ts` 的 Drizzle 桥接本身仍建议复跑一次 | 无（`node:sqlite` 这一层已排除） |
 | ~~V7~~ | ~~版本号真实性~~ | ✅ **已核实（2026-12-10）**：全部版本在 npm 上存在，TS 7.0.2 的 `tsc --noEmit` 通过真实组合；详见 §6 | ~~开工先 `pnpm view`~~ |
-| ~~V10~~ | ~~玻璃折射观感未见真机复核~~ | ✅ **已失效**：折射方案已被 desktop-stack 实测否掉并弃用，现用纯 CSS（有截图 + 渲染门禁）。见 §2.2 | 无 |
+| ~~V10~~ | ~~玻璃折射观感未见真机复核~~ | ✅ **已复核渲染链路**：Electron 45.7.0 里 `gpu:"active"` / `webgl-ready` / 0 console 错误（§7-② 有完整实测数据）；观感结论见 §2.2 沿革表 | 无 |
 
 ---
 
@@ -448,10 +427,10 @@ pnpm build && electron-builder --dir
 5. **迁移别在运行时读 `.sql`**——打进 asar 会断，用构建期内联的 `migrations.generated.ts`（§3.3②）。事务 `db/migrate.ts` 已经内置（每步一个，失败整文件回滚，见 §8-V8），不要在外面再包一层 `BEGIN`——SQLite 嵌套 `BEGIN` 会直接报错。
 6. **Playwright 别当主质量门**——Electron 支持是 experimental。
 7. **Biome 不等于类型检查**——`tsc` 不能省。
-8. **玻璃不再有「同屏 ≤ 8 个」的限制**——那是折射贴图方案（每个折射面烘焙一张 1400×1400 贴图）的约束。纯 CSS 没有烘焙，但每层 `backdrop-filter` 要 GPU 合成，同屏几十个会掉帧，按实测调整数量。
-9. **窗口 resize 在纯 CSS 方案下不需要任何补偿**——没有贴图要重烘焙，`backdrop-filter` 由合成器跟着尺寸走。掉帧时先减玻璃层数，别加防抖。
+8. **玻璃别堆数量**——同页可见 stage 超过 **6** 个时，超出者会被 GPU 预算挤成降级效果（默认按「可见面积 − 距视口中心距离」淘汰；要改顺序用 `eviction:'insertion'` 先到先得，或传自定义比较器）。要更多玻璃就加大 stage 面积、把控件放进去，别加 stage 数量。
+9. **窗口 resize 不要自己补偿**——`@lens/core` 内部已经用 `ResizeObserver`（观察 stage）+ `window.resize` 监听自己重算画布（`devicePixelRatio` 上限 1.75）。外面再加防抖、手动改 canvas 尺寸只会和它打架。掉帧先减 stage 数量。
 10. **DB 起不来也要开窗口**——5s 超时进降级模式（§3.1）。
-11. **玻璃可能静默不生效**——先打印 `el.isConnected`，别先怀疑 `backdrop-filter`（§8-V2）。
+11. **玻璃可能静默不生效**——先查 `canvas.lg-canvas` 在不在、`canvas.dataset.gpuState` 是不是 `active`：`gpuState` 只有 `active`/`idle`/`suspended`/`restoring`（**没有 `fallback`**）；`idle` 且 stage 带 `fallback` 类 = 没有 WebGL，`idle` 但不带 `fallback` 类 = 被预算挤掉（配合 `onBudget` 确认）。别先怀疑 CSS（§7-② 有排查顺序）。
 12. **Electron 起了就崩（`0xC0000005`）先换 `--user-data-dir`**——实测：默认 profile（`%APPDATA%\Electron`）坏了会让 Electron 在 `whenReady()` 之前恒定崩溃，6 次偏移完全相同。换一个新目录立刻正常。别先怀疑版本、沙箱或编码（§7-②）。
 
 ---

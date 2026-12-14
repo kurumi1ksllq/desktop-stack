@@ -1,40 +1,69 @@
 # Third-party notices
 
-This project includes work derived from the following source. **The derived
-work is distributed under the same license as the original (GPL-2.0), and this
-repository as a whole is therefore GPL-2.0** — see `LICENSE`.
+本仓库**已不再包含任何 GPL 代码**。视觉层换成 `@lens/core`（MIT）之后，
+原先改编自 GPL-2.0 上游的 `styles/liquid-glass.css` 已整体删除，
+因此本仓库整体从 **GPL-2.0 改为 MIT**（见 `LICENSE`）。
 
-## yzrt · 纯 CSS 液态玻璃
+> 为什么这是一次许可证变更：旧版 `styles/liquid-glass.css` 改编自
+> `gitee.com/greyd097/yzrt` 的「纯 CSS 液态玻璃」，上游是 **GPL-2.0**，
+> 会传染——那份文件在仓库里，整个仓库就必须 GPL-2.0。
+> 删除它之后传染源消失，本仓库可自主选择许可证。详见 issue #27 与原
+> `THIRD-PARTY-NOTICES.md`（git 历史可查）。
 
-- Source: https://gitee.com/greyd097/yzrt （目录 `纯CSS液态玻璃/`）
-- License: **GPL-2.0**（上游仓库根目录的 `LICENSE` 是 GPL v2 全文；
-  Gitee API 也返回 `"license": "GPL-2.0"`）
-- Used in: `styles/liquid-glass.css`
-- What was adapted: the pure-CSS liquid glass technique — parent-layer
-  `filter: contrast()`, five-layer inset box shadows for glass thickness,
-  `::before` blurred inner rim, and the 45° diagonal highlight gradient.
-  Generalized here into CSS custom properties with four size presets, a
-  light/dark variable override scheme, and light/dark text colors.
+---
 
-### 版权行
+## 当前依赖的外部工作
 
-上游仓库的 `LICENSE` 是 GPL-2.0 标准全文，**没有**单独列出作者版权行。
-按 Gitee 账号署名：
+| 组件 | 来源 | 许可证 | 怎么用 |
+| --- | --- | --- | --- |
+| `@lens/core` | 本机 `lens-ui` 仓库（原 design-system） | **MIT** | 玻璃材质、WebGL 舞台、18 个控件 |
+| `shadcn/ui` | https://ui.shadcn.com | **MIT** | 表单、弹层、表格、布局等基础件 |
+| Tailwind CSS v4 | https://tailwindcss.com | **MIT** | 样式引擎 |
+| `node:sqlite` / Drizzle ORM | Node 内建 / https://orm.drizzle.team | MIT / Apache-2.0 | 数据层 |
 
-```
-Copyright (c) greyd097        (https://gitee.com/greyd097/yzrt)
-Copyright (c) 2026 kurumi1ksllq   (本仓库的改写与通用化部分)
-```
+`db/` 目录里的桥接与迁移器是本仓库自己写的，不改编自第三方。
 
-> 早期版本这里写的是 `License: MIT`，是错的：上游是 GPL-2.0，
-> 把它按 MIT 分发属于违约。见 issue #27。
+---
 
 ## 已移除、当前代码不再包含的部分
 
-以下方案在本仓库历史里出现过，代码已全部删除；当前仓库不含它们的任何内容。
+以下内容在仓库历史里出现过，代码已全部删除，**当前仓库不含它们的任何内容**。
 
-- **liquid-glass-js**（https://github.com/dashersw/liquid-glass-js，
-  Copyright (c) 2025 Armagan Amcalar，MIT）：其 SVG `feDisplacementMap`
-  折射方案在本机实测不渲染，见 README §8。
-- **UI Moments**（https://github.com/guanmo-ai/ui-moments，Copyright (c) 观默，
-  MIT）：其 React spring/drag 工具随 React 层一起移除，见 README §9。
+### 1. yzrt · 纯 CSS 液态玻璃（GPL-2.0）
+
+- 来源：https://gitee.com/greyd097/yzrt （目录 `纯CSS液态玻璃/`）
+- 许可证：**GPL-2.0**
+- 曾经在：`styles/liquid-glass.css`（437 行 / 17836 字节）
+- 删除原因：GPL-2.0 会传染，与闭源产品不兼容。视觉层改用 MIT 的 `@lens/core`。
+
+### 2. liquid-glass-js（MIT）
+
+- 来源：https://github.com/dashersw/liquid-glass-js
+- 作者：Copyright (c) 2025 Armagan Amcalar
+- 许可证：MIT
+- 删除原因：其 SVG `feDisplacementMap` 折射方案在本机实测不渲染
+  （四组参数变体全部无效，对照组证明 Chromium 支持该 CSS 属性，
+  问题出在烘焙的位移贴图本身）。
+
+### 3. UI Moments（MIT）
+
+- 来源：https://github.com/guanmo-ai/ui-moments
+- 作者：Copyright (c) 观默
+- 许可证：MIT
+- 删除原因：其 React spring/drag 工具随旧 React 层一起移除。
+
+---
+
+## 关于 `styles/` 目录
+
+`styles/liquid-glass.css` 删除后，这个目录已不存在。
+
+如果你是从旧版迁移过来的，把引用换成：
+
+```diff
+- @import "./styles/liquid-glass.css";
++ @import "@lens/core/tokens.css";
++ @import "@lens/core/components.css";
+```
+
+迁移对照表见 [`docs/LENS-UI.md`](docs/LENS-UI.md) §6。

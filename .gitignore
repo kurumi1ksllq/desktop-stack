@@ -4,11 +4,5 @@ node_modules/
 .npmrc
 *.tmp
 
-# 截图探针的输出（scripts/run-electron.ps1）
-.probe/
-
-# 渲染门禁的临时产物（scripts/shot.mjs）
-.render/
-
 # db 自测临时安装的依赖（db/db.test.mjs）
 db/.deps/

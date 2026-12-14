@@ -9,14 +9,17 @@ on:
 permissions:
   contents: read
 
-# 连续 push 时不要排队起多个浏览器（issue #45）
+# 连续 push 时不要排队（issue #45）
 concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # 零依赖的形状检查：文件在不在、有没有被否掉的写法、README 有没有写死行数、
-  # 许可证三处是否一致、scripts 与 files 是否自洽（issue #27 / #37 / #42 / #43 / #44）
+  # 零依赖自测。这些脚本自己准备依赖（db/db.test.mjs 把 drizzle-orm 装进 db/.deps），
+  # 所以这里不跑 pnpm/npm install。
+  #
+  # 迁移到 lens-ui 之后，原「纯 CSS 玻璃」那套门禁（verify / verify.selftest /
+  # check-render / pack-check / shot）随文件一起删除，这里只保留还存在的检查。
   verify:
     runs-on: ubuntu-latest
     strategy:
@@ -28,45 +31,50 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node }}
-      - run: node scripts/verify.mjs
-      # 迁移器自测（issue #56）：8 条判据跑在真实 node:sqlite 上。
-      # 以前这个文件只存在于仓库里、从没接线到任何自动化 —— 一个没人跑的好测试等于不存在。
-      - run: node db/migrate.test.mjs
-      # db.ts 自测（issue #57）：真实 node:sqlite + 真实 drizzle-orm。
-      # 锁住 findFirst 查无记录必须返回 undefined（修之前返回一行假对象）。
-      # 这个测试自己用 pnpm 在 db/.deps 装 drizzle-orm —— 本仓库不是应用，不声明运行时依赖。
-      - run: node db/db.test.mjs
-      # 自测：逐条注入违规，确认每条规则真的会红、且报错行号指得准
-      - run: node scripts/verify.selftest.mjs
-      # 发布检查的自测：临时 git 仓库里造 7 个场景（含 shell 注入载荷）
-      - run: node scripts/release-check.selftest.mjs
-      # 临时目录清理验收：正常路径 + 崩溃路径（issue #49）
-      - run: node scripts/release-check.selftest.check.mjs
-      # 真打一次包，确认 tarball 里有 scripts 注册的那些文件（issue #37）
-      - run: node scripts/pack-check.mjs
-      # .ps1 的编码与跨版本解析（issue #51）：无 BOM + 中文会让 5.1 吞字符
-      - run: node scripts/ps-parse-check.mjs
 
-  # 真实渲染：断言（主题/对比度/阴影/溢出/临时目录）+ 预览图指纹
-  # 没有这一步，preview/glass-demo.png 会静默过期（issue #20）
-  render:
+      # 迁移器 + db.ts 自测（issue #56 / #57）：17 条判据跑在真实 node:sqlite 上。
+      #
+      # 为什么额外 grep 一次：`node --test` 在「一个测试文件都没匹配到」时
+      # **也是 exit 0**（实测）。那样这一步会变成假绿 —— 比红更糟，因为没人会去看。
+      # 这里显式要求至少跑过一个用例。
+      - name: test:db
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:db | tee db-test.log
+          grep -Eq 'pass [1-9][0-9]*' db-test.log \
+            || { echo "::error::node --test 没有跑任何用例（假绿：0 tests 也 exit 0）"; exit 1; }
+
+      # 发布检查的自测：临时 git 仓库里造 8 个场景（含 shell 注入载荷、崩溃清理）
+      - name: selftest:release
+        run: npm run selftest:release
+
+      # 临时目录清理验收：正常路径 + 崩溃路径 + 对照组（issue #49）
+      - name: selftest:cleanup
+        run: npm run selftest:cleanup
+
+  # 发布门禁：只在 push 到 main 时跑。
+  #
+  # 为什么不做成 PR 步骤：release-check 要求「当前分支是 main + 工作区干净」
+  # （它的存在意义就是拦「tag 之后又合了提交」）。PR 里 checkout 出来是 detached HEAD，
+  # 硬接进 PR 只会得到一个永远红的步骤 —— 那不是严谨，是让人学会无视 CI。
+  # 这里用 ref: main 让 HEAD 真的挂在 main 分支上，再配合全量历史与 tag。
+  release-gate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1
-        id: chrome
-      - name: check render
-        run: node scripts/check-render.mjs
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
-      # 失败时把实际截图传上来 —— 否则维护者手上只有「平均差 0.0xxx」一串数字
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: failure()
-        with:
-          name: render-failure
-          path: .render/
-          if-no-files-found: ignore
+      - name: release-check
+        run: npm run release-check
+
+  # 注意：`check:ps`（scripts/ps-parse-check.mjs）没有接进来。
+  # scripts/ 下已经没有 .ps1（run-electron.ps1 随迁移删除），脚本会直接走
+  # 「没有 .ps1，跳过」分支并 exit 0 —— 一个永远不可能失败的步骤只是装饰。
+  # 脚本本身保留，等仓库里重新出现 .ps1 时再接回这里（本地可随时 `npm run check:ps`）。
