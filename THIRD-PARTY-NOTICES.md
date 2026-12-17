@@ -1,6 +1,6 @@
 # Third-party notices
 
-本仓库**已不再包含任何 GPL 代码**。视觉层换成 `@lens/core`（MIT）之后，
+本仓库**已不再包含任何 GPL 代码**。视觉层换成 lens-ui（<https://github.com/kurumi1ksllq/lens-ui>，MIT）之后，
 原先改编自 GPL-2.0 上游的 `styles/liquid-glass.css` 已整体删除，
 因此本仓库整体从 **GPL-2.0 改为 MIT**（见 `LICENSE`）。
 
@@ -16,7 +16,7 @@
 
 | 组件 | 来源 | 许可证 | 怎么用 |
 | --- | --- | --- | --- |
-| `@lens/core` | 本机 `lens-ui` 仓库（原 design-system） | **MIT** | 玻璃材质、WebGL 舞台、18 个控件 |
+| lens-ui（`@lens/core` 源码包；`@lens/css` / `@lens/react` 产物） | <https://github.com/kurumi1ksllq/lens-ui>（原 design-system） | **MIT** | 玻璃材质、WebGL 舞台、18 个控件 |
 | `shadcn/ui` | https://ui.shadcn.com | **MIT** | 表单、弹层、表格、布局等基础件 |
 | Tailwind CSS v4 | https://tailwindcss.com | **MIT** | 样式引擎 |
 | `node:sqlite` / Drizzle ORM | Node 内建 / https://orm.drizzle.team | MIT / Apache-2.0 | 数据层 |
@@ -62,8 +62,7 @@
 
 ```diff
 - @import "./styles/liquid-glass.css";
-+ @import "@lens/core/tokens.css";
-+ @import "@lens/core/components.css";
++ @import "@lens/css/lens.css";   /* 纯 CSS+JS 产物；React 用 @import "@lens/react/styles.css"; */
 ```
 
-迁移对照表见 [`docs/LENS-UI.md`](docs/LENS-UI.md) §6。
+装法（从 GitHub 仓库 clone 后 `pnpm add file:../lens-ui/dist/css` 或 `file:../lens-ui/dist/react`）见 [`docs/LENS-UI.md`](docs/LENS-UI.md) §5.1；迁移对照表见同文 §6。
