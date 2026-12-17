@@ -1,12 +1,16 @@
 # Lens UI 组件映射（替换 liquid-glass.css 之后）
 
 > 这份文档回答两件事：**lens-ui 能顶掉哪些 shadcn 组件**、**lens-ui 缺的从 shadcn 里拿哪些**。
+>
+> **lens-ui 仓库：<https://github.com/kurumi1ksllq/lens-ui>（MIT，公开仓库，不发 npm）。** 仓库自带两套构建好的产物：
+> `dist/css`（纯 CSS+JS：`lens.css` + `lens.js`，自包含零依赖，包名 `@lens/css`）与
+> `dist/react`（React：`index.js` + `styles.css`，core 已内联，peer 只要 `react` / `react-dom`，包名 `@lens/react`）。装法见 §5.1。
 
 ---
 
 ## 1. 为什么换
 
-| | 旧方案 `styles/liquid-glass.css` | 新方案 `@lens/core` |
+| | 旧方案 `styles/liquid-glass.css` | 新方案 lens-ui（`@lens/core` 运行时，`@lens/css` / `@lens/react` 产物） |
 | --- | --- | --- |
 | 许可证 | **GPL-2.0**（改自 gitee 上游，会传染） | **MIT** |
 | 折射 | 没有。`blur()` + 父层 `contrast()`，数学上零位移 | WebGL 实时采样，真折射 |
@@ -29,8 +33,8 @@ Electron 窗口
 
 | 层 | 来源 | 负责 |
 | --- | --- | --- |
-| 材质与背景 | `@lens/core` | WebGL 折射舞台、玻璃表面、弹性物理、音效 |
-| 高质感控件 | `@lens/core` 的 18 个组件 | 按钮、开关、滑杆、标签页、选择器… |
+| 材质与背景 | lens-ui（`@lens/core`，已内联进 `@lens/css` / `@lens/react` 产物） | WebGL 折射舞台、玻璃表面、弹性物理、音效 |
+| 高质感控件 | lens-ui 的 18 个组件（`@lens/css` 属性式 / `@lens/react` 组件式） | 按钮、开关、滑杆、标签页、选择器… |
 | 结构 / 键盘 / 焦点 / 表单校验 | `shadcn/ui` | lens 没有的那一大片 |
 | 布局 / 排版 / 间距 | Tailwind v4 | 由 shadcn 一起带来 |
 
@@ -59,9 +63,9 @@ lens 的样式只带 `--lg-*` 变量前缀，但 `components.css` 里有几条**
 **豁免办法**（以下都实测过）：
 
 1. **首选：宿主内容不进 stage**。按 §5.3 的结构，shadcn 树放在舞台外面，上面这些规则碰不到它 —— 不需要任何豁免代码。
-2. **内容必须放进玻璃面板**（`LensPanel` / `data-lens="panel"` 里放 shadcn）：给宿主子树包一层豁免类，规则写在 `@lens/core/components.css` **之后**（同特异性，后写者胜）：
+2. **内容必须放进玻璃面板**（`LensPanel` / `data-lens="panel"` 里放 shadcn）：给宿主子树包一层豁免类，规则写在 lens 样式（`@lens/css/lens.css` 或 `@lens/react/styles.css`；源码在 `packages/core/components.css`）**之后**（同特异性，后写者胜）：
    ```css
-   /* app.css —— 必须排在 @lens/core/components.css 之后 */
+   /* app.css —— 必须排在 @lens/css/lens.css（React 为 @lens/react/styles.css）之后 */
    .app-chrome { font: 16px/1.5 var(--font-sans); }
    .app-chrome button { border: 1px solid var(--border); cursor: pointer; }
    .app-chrome :is(button, input, [tabindex]):focus-visible {
@@ -116,6 +120,8 @@ lens 的样式只带 `--lg-*` 变量前缀，但 `components.css` 里有几条**
 
 ### 3.4 组合件：已从包入口导出，直接用
 
+> 这一节的 `@lens/core/*` 子入口来自**源码包** `packages/core`，不在 `dist/css` / `dist/react` 产物里。要用先装源码包：`pnpm add file:../lens-ui/packages/core`（见 §5.1）。
+
 | 组合件 | 可替代 shadcn | 拿法 |
 | --- | --- | --- |
 | `line-chart` / `bar-chart` / `ring-chart` | Chart | `import {mountShowcaseCharts} from '@lens/core/showcase-charts.js'` |
@@ -123,7 +129,7 @@ lens 的样式只带 `--lg-*` 变量前缀，但 `components.css` 里有几条**
 | `showcase` 全套示例 | — | `import {mountShowcase} from '@lens/core/showcase.js'` |
 | `optical-demo` | — | `import {mountOpticalDemo} from '@lens/core/optical-demo.js'` |
 
-> 核实过（2026-12-15）：`packages/core/package.json` 的 `exports` 已包含 `./showcase.js`、
+> 核实过（2026-12-17，`pnpm add file:../lens-ui/packages/core` 后实测）：`packages/core/package.json` 的 `exports` 已包含 `./showcase.js`、
 > `./showcase-charts.js`、`./showcase.css`、`./showcase-records.css`、`./optical-demo.js`、
 > `./optical-demo.css`、`./card-list`；实测 `import('@lens/core/showcase-charts.js')` 解析出
 > `mountShowcaseCharts`，`import('@lens/core/showcase.js')` 解析出 `mountShowcase`，
@@ -156,6 +162,7 @@ lens 的样式只带 `--lg-*` 变量前缀，但 `components.css` 里有几条**
 > **`Table` / `Data Table`**：lens 的 `records-table` 已从包入口导出（`@lens/core/showcase-charts.js` 的
 > `mountShowcaseCharts`，见 §3.4）。它是**展示 + 简单筛选/排序**的组合件，要编辑、虚拟滚动、
 > 单元格自定义这类数据表能力再上 shadcn `Data Table`；不要重复实现两套表格。`Calendar` / `Date Picker` 一律用 shadcn。
+> 注意 `@lens/core/*` 是源码包子入口，需装 `packages/core`（见 §3.4）。
 
 ### 布局与结构
 
@@ -171,33 +178,72 @@ lens 的样式只带 `--lg-*` 变量前缀，但 `components.css` 里有几条**
 
 > **`Chart`**：lens 的 `line-chart` / `bar-chart` / `ring-chart` 已从包入口导出
 > （`@lens/core/showcase-charts.js` 的 `mountShowcaseCharts`，见 §3.4），先用 lens 的；
-> 要 shadcn `Chart` 的自由定制能力再上。
+> 要 shadcn `Chart` 的自由定制能力再上。同样需装 `packages/core` 源码包（见 §3.4）。
 
 ---
 
 ## 5. 接入
 
+**lens-ui 仓库地址 = <https://github.com/kurumi1ksllq/lens-ui>**。它不发 npm，仓库的 `dist/` 里已经带了两套构建好的产物，clone 下来直接可用（不需要先 `pnpm build`）：
+
+| 产物 | 目录 | 内容 | 装完的包名 |
+| --- | --- | --- | --- |
+| 纯 CSS+JS | `dist/css/` | `lens.css` + `lens.js`，自包含、零依赖（core 的样式与运行时都在里面） | `@lens/css` |
+| React | `dist/react/` | `index.js` + `styles.css`，core 已内联进 `index.js`，peer 只要 `react` / `react-dom` | `@lens/react` |
+
 ### 5.1 装
 
+把 lens-ui clone 到你的应用目录旁边（下面的命令假设你的应用目录与 `lens-ui/` 同级，例如 `my-app/` 和 `lens-ui/` 在同一个父目录下；`file:` 后面的相对路径以应用 `package.json` 所在目录为基准，按实际位置调整）：
+
 ```bash
-pnpm add @lens/core @lens/css
-# 或 React 版
-pnpm add @lens/react @lens/core
+# 1. 在应用的上一级目录 clone（会得到 lens-ui/ 目录）
+git clone https://github.com/kurumi1ksllq/lens-ui.git
+
+# 2. 进入你的应用目录（package.json 所在处）
+cd my-app
+
+# 纯 CSS+JS 版（原生 HTML / 任意框架）
+pnpm add file:../lens-ui/dist/css
+
+# React 版（core 已内联，peer 只要 react / react-dom >= 18；新项目把 react react-dom 一并装上）
+pnpm add file:../lens-ui/dist/react
 ```
 
-> ⚠️ 现状：`@lens/core` 是本机 `lens-ui` 仓库的 fork，**尚未发布到 registry**。在它发布前，用 workspace 依赖（`"@lens/core": "workspace:*"`）或 `pnpm add file:../../lens-ui/packages/core`。
+- 仓库地址：**<https://github.com/kurumi1ksllq/lens-ui>**（公开 GitHub 仓库，MIT；`@lens/css` / `@lens/react` / `@lens/core` 都**不发 npm**，只从仓库取）。
+- 装完按包名引用：`@lens/css`（纯 CSS+JS）或 `@lens/react`（React）。`package.json` 里会写成 `"@lens/css": "file:../lens-ui/dist/css"` 这样的本地依赖。
+- 不想装包：`dist/css/` 整个目录可以直接拷走（`lens.css` + `lens.js` 自包含、无依赖）。
+- `@lens/core` 是**源码包**（`packages/core/`：`tokens.css`、`components.css`、`showcase*.js`、`optical-demo.js` 等子入口）。**只在需要源码级引用时才装**：
+
+```bash
+pnpm add file:../lens-ui/packages/core
+```
 
 ### 5.2 引入样式（顺序固定）
+
+装哪个产物就引哪个产物的 CSS —— **一份文件里已经同时含令牌和组件样式**，不需要再分别引 tokens / components：
+
+React 版（`@lens/react`）：
 
 ```css
 /* app.css */
 @import "tailwindcss";                       /* 1. Tailwind 基础 */
 /* shadcn 的变量块（:root / @theme inline）放这里 */
-@import "@lens/core/tokens.css";             /* 2. lens 令牌 */
-@import "@lens/core/components.css";         /* 3. lens 组件样式（放最后） */
+@import "@lens/react/styles.css";            /* 2. lens 令牌 + 组件样式（放最后） */
+
+/* 3. 宿主豁免规则写在 lens 之后（见 §2.1） */
 ```
 
-顺序的真实影响：`--lg-*` 与 shadcn 的 `--radius`/`--border` 不同名，**变量层面顺序无所谓**；但 `components.css` 里有元素级规则（§2.1），同特异性时后写者胜，所以把 lens 放最后、把宿主豁免规则放 lens 之后，是唯一稳定的写法。这也是 `docs/STACK.md` §2.3 的同一口径。
+纯 CSS+JS 版（`@lens/css`）：把上面那条 `@import "@lens/react/styles.css";` 换成 `@import "@lens/css/lens.css";`（或在 HTML 里 `<link rel="stylesheet" href=".../lens.css">`；Vite 里也可以 `import '@lens/css/lens.css'`）：
+
+```css
+@import "@lens/css/lens.css";                /* 纯 CSS+JS 版：令牌 + 组件样式（放最后） */
+```
+
+> 两个产物里是**同一份 core 样式**（`dist/css/lens.css` 与 `dist/react/styles.css` 只差生成器注释头）。同时用两个入口时**只引一份**，不要两条都引。
+
+顺序的真实影响：`--lg-*` 与 shadcn 的 `--radius`/`--border` 不同名，**变量层面顺序无所谓**；但 lens 样式里有元素级规则（§2.1，源码在 `packages/core/components.css`），同特异性时后写者胜，所以把 lens 放最后、把宿主豁免规则放 lens 之后，是唯一稳定的写法。这也是 `docs/STACK.md` §2.3 的同一口径。
+
+> 只有装了源码包 `@lens/core`（`pnpm add file:../lens-ui/packages/core`）时，才可以用源码级的两条路径：`@import "@lens/core/tokens.css";` 然后 `@import "@lens/core/components.css";`。只装 `dist/css` 或 `dist/react` 时这两条解析不到。
 
 ### 5.3 建舞台
 
@@ -254,7 +300,7 @@ import {LensStage, LensButton} from '@lens/react';
 ```
 file:// + ES module                  → 加载成功
 file:// + ES module + 严格 CSP        → 加载成功，0 错误
-dist/css/demo.html (file://)         → controls 3, WebGL active, 0 错误
+lens-ui 的 dist/css/demo.html (file://) → controls 3, WebGL active, 0 错误
 ```
 
 生产 CSP 用 `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` 即可。

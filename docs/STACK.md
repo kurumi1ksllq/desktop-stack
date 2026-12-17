@@ -1,6 +1,6 @@
 # 技术栈定稿 v5
 
-> **v5（2026-12-15）改动**：视觉层由 desktop-stack 第二代纯 CSS 玻璃换成 **`@lens/core`（MIT）** —— 第二代那份 CSS 改编自 GPL-2.0 上游，是许可证硬伤；换掉后**本仓库整体从 GPL-2.0 改回 MIT**。折射改用 WebGL 实时采样（§2.2），组件映射与旧方案迁移见 [`LENS-UI.md`](LENS-UI.md)。
+> **v5（2026-12-15）改动**：视觉层由 desktop-stack 第二代纯 CSS 玻璃换成 **lens-ui（<https://github.com/kurumi1ksllq/lens-ui>，MIT）** —— 第二代那份 CSS 改编自 GPL-2.0 上游，是许可证硬伤；换掉后**本仓库整体从 GPL-2.0 改回 MIT**。折射改用 WebGL 实时采样（§2.2），组件映射与旧方案迁移见 [`LENS-UI.md`](LENS-UI.md)。
 > **v4（2026-12-10）改动**：① 玻璃方案由 ui-kit 的 `feDisplacementMap` 改为纯 CSS（该方案已于 v5 被替换）；许可证当时随之改为 GPL-2.0，v5 已改回 MIT；
 > ② 版本号全部联网核实，React Router 升 v8.5.4、补上 TypeScript 7.0.2；③ `migrate.ts` 补构建期内联（事务原本就有，v3 记载有误）；④ Electron 内实跑见 §7。
 
@@ -47,16 +47,17 @@
 | 层 | 来源 | 负责 |
 |---|---|---|
 | 基础件 | shadcn/ui CLI（`shadcn@4.24.1`） | 结构、键盘、焦点、表单校验 |
-| 视觉资产 | **`@lens/core`**（MIT，零框架） | WebGL 实时折射、玻璃表面、弹性物理 |
-| 高质感控件 | **`@lens/react`** 或 `@lens/css`（MIT） | 18 个交互件（按钮/开关/滑杆/标签页/选择器…） |
+| 视觉资产 | **lens-ui**（MIT，[GitHub 仓库](https://github.com/kurumi1ksllq/lens-ui)）：`@lens/css` / `@lens/react` 两套现成产物，`@lens/core` 是其中的源码包 | WebGL 实时折射、玻璃表面、弹性物理 |
+| 高质感控件 | **`@lens/react`**（React）或 **`@lens/css`**（纯 CSS+JS，自包含、零依赖） | 18 个交互件（按钮/开关/滑杆/标签页/选择器…） |
 
+- **装法**（不发 npm，从 GitHub 仓库取现成产物）：`git clone https://github.com/kurumi1ksllq/lens-ui.git`（与你的应用目录同级），然后 `pnpm add file:../lens-ui/dist/css`（纯 CSS+JS）或 `pnpm add file:../lens-ui/dist/react`（React，core 已内联，peer 只要 `react` / `react-dom`）。`@lens/core` 源码包（`tokens.css` / `components.css` / showcase 子入口）只在需要源码级引用时 `pnpm add file:../lens-ui/packages/core`。完整步骤与样式引入见 [`LENS-UI.md`](LENS-UI.md) §5.1–§5.2。
 - **禁止**再引入 ui-kit 的 React 封装（`.theme-neutral` / `tokens.css`）—— ui-kit 已是 desktop-stack 的前身，旧包内容全部移除。
 - lens 需要的基础行为（字体平滑、滚动条、reduced-motion）**用 shadcn 变量承载**；`--lg-*` 与 shadcn 的 `--radius`/`--border` **变量零撞名**。但**规则会撞**：`.lg-stage` 内部会接管 `button` / `input` / `[tabindex]` 的 `border`、字体与 `:focus` 环（含一条 `outline:none!important`），所以舞台不能放在 `body` 上、宿主内容也不要塞进舞台 —— 接管清单与豁免写法见 [`LENS-UI.md`](LENS-UI.md) §2.1。
 - **分工原则**：shadcn 管结构和可访问性，lens 管材质和弹性手感。**lens 没有的件一律从 shadcn 拿**，不要自己写。完整映射见 [`LENS-UI.md`](LENS-UI.md)。
 
 ### 2.2 玻璃材质（lens-ui）
 
-**结论：视觉层用 `@lens/core`。它用 WebGL 画布做真实折射，不是 CSS 近似。**
+**结论：视觉层用 lens-ui（<https://github.com/kurumi1ksllq/lens-ui>，MIT）。它用 WebGL 画布做真实折射，不是 CSS 近似。**
 
 **沿革**（这一段是历史，避免重复踩坑）：
 
@@ -71,7 +72,7 @@
 **为什么换到第三代**：不只是效果，**许可证是硬伤** —— 第二代那份 CSS 改编自
 `gitee.com/greyd097/yzrt`（GPL-2.0），会把整个产品拖成 GPL-2.0。`@lens/core` 是 MIT。
 
-**怎么接**（原生 HTML / `@lens/css`；React 版见 [LENS-UI.md](LENS-UI.md) §5.3）：**不要把 `body` 当舞台** —— 舞台是独立背景层，宿主内容在它之上，只有 lens 控件进舞台（`pointer-events` 会继承，舞台内的控件要重新开启）：
+**怎么接**（原生 HTML / `@lens/css`；React 版见 [LENS-UI.md](LENS-UI.md) §5.3）：先按 §2.1 的装法从 GitHub 仓库拿产物 —— 纯 CSS+JS 用 `pnpm add file:../lens-ui/dist/css`，React 用 `pnpm add file:../lens-ui/dist/react`（完整步骤见 [LENS-UI.md](LENS-UI.md) §5.1）。**不要把 `body` 当舞台** —— 舞台是独立背景层，宿主内容在它之上，只有 lens 控件进舞台（`pointer-events` 会继承，舞台内的控件要重新开启）：
 
 ```html
 <div class="lg-stage" data-scene="aurora" data-lens-stage
@@ -85,16 +86,16 @@
 
 | 项 | 内容 |
 |---|---|
-| 引入 | `@import "@lens/core/tokens.css";` 然后 `@import "@lens/core/components.css";`（放在 Tailwind 与 shadcn 变量之后） |
+| 引入 | 纯 CSS+JS：`@import "@lens/css/lens.css";`；React：`@import "@lens/react/styles.css";`（一份文件已含令牌 + 组件样式，放在 Tailwind 与 shadcn 变量之后）。源码级才用 `@import "@lens/core/tokens.css";` + `@import "@lens/core/components.css";`，需另装 `packages/core` 源码包 |
 | 舞台 | 玻璃控件必须在 `.lg-stage` **里面**才有折射；放外面就是普通背景 |
 | 舞台边界 | `.lg-stage` 会接管其子树的 `button`/`input`/`[tabindex]`：`border:0`、`font`、`:focus-visible` 环、指针模式下 `outline:none!important`。所以舞台只包 lens 控件，宿主内容放在舞台外；接管清单与豁免写法见 [`LENS-UI.md`](LENS-UI.md) §2.1 |
 | 数量 | **一个窗口只用一个 stage**。一页超过 6 个 stage，超出者会被 GPU 预算挤成降级效果（按「可见面积 − 0.01×距视口中心距离」排序，可监听 `onBudget('denied', {limit, visible})`，或用 `eviction:'insertion'` 改先到先得） |
 | 降级 | 无 WebGL 时自动退成 `blur(9.76px)` + 半透明白底，不会白屏 |
-| 依赖 | 零框架。`@lens/css` 给原生 HTML，`@lens/react` 给 React |
+| 依赖 | 零框架。`@lens/css` 给原生 HTML（自包含、零依赖）；`@lens/react` 给 React（core 已内联进产物，peer 只要 `react` / `react-dom`） |
 
 **许可证**：
 
-- `@lens/core` / `@lens/css` / `@lens/react` 都是 **MIT**。
+- `@lens/core` / `@lens/css` / `@lens/react` 都是 **MIT**（lens-ui 仓库：<https://github.com/kurumi1ksllq/lens-ui>）。
 - 删除第二代纯 CSS 玻璃后，**本仓库整体也从 GPL-2.0 改回 MIT**（传染源消失）。
 - 沿革与已移除的第三方代码见 [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md)。
 
@@ -104,8 +105,8 @@
 
 - Tailwind CSS v4（4.3.5），CSS 变量配置，无 `tailwind.config.ts`。
 - monorepo 必做：应用 CSS 里 `@source "../../packages/ui/src";`。
-- 引入顺序固定：**Tailwind → shadcn 变量 → `@lens/core/tokens.css` → `@lens/core/components.css`**。
-  `--lg-*` 与 shadcn 的 `--radius` / `--border` 零撞名（已逐行核过），所以**变量层面顺序无所谓**；这条顺序真正的意义是：`components.css` 里有元素级规则（`.lg-stage button{border:0}` 等，见 [LENS-UI.md](LENS-UI.md) §2.1），同特异性时后写者胜，因此 lens 放最后、宿主豁免规则放 lens 之后才稳定。**「顺序无关」不等于「不互相覆盖」**：`.lg-stage button`（0,1,1）会压过 Tailwind 的 `.border`（0,1,0），顺序救不了。
+- 引入顺序固定：**Tailwind → shadcn 变量 → lens 样式（`@import "@lens/css/lens.css";` 纯 CSS+JS，或 `@import "@lens/react/styles.css";` React）**。
+  `--lg-*` 与 shadcn 的 `--radius` / `--border` 零撞名（已逐行核过），所以**变量层面顺序无所谓**；这条顺序真正的意义是：lens 样式里有元素级规则（源码在 `packages/core/components.css`，`.lg-stage button{border:0}` 等，见 [LENS-UI.md](LENS-UI.md) §2.1），同特异性时后写者胜，因此 lens 放最后、宿主豁免规则放 lens 之后才稳定。**「顺序无关」不等于「不互相覆盖」**：`.lg-stage button`（0,1,1）会压过 Tailwind 的 `.border`（0,1,0），顺序救不了。
   细节见 **[LENS-UI.md](LENS-UI.md)** §5.2。
 
 ### 2.4 路由 / 状态 / 表单
@@ -428,7 +429,7 @@ pnpm build && electron-builder --dir
 6. **Playwright 别当主质量门**——Electron 支持是 experimental。
 7. **Biome 不等于类型检查**——`tsc` 不能省。
 8. **玻璃别堆数量**——同页可见 stage 超过 **6** 个时，超出者会被 GPU 预算挤成降级效果（默认按「可见面积 − 距视口中心距离」淘汰；要改顺序用 `eviction:'insertion'` 先到先得，或传自定义比较器）。要更多玻璃就加大 stage 面积、把控件放进去，别加 stage 数量。
-9. **窗口 resize 不要自己补偿**——`@lens/core` 内部已经用 `ResizeObserver`（观察 stage）+ `window.resize` 监听自己重算画布（`devicePixelRatio` 上限 1.75）。外面再加防抖、手动改 canvas 尺寸只会和它打架。掉帧先减 stage 数量。
+9. **窗口 resize 不要自己补偿**——lens 运行时（`@lens/core`，已内联进 `@lens/css` / `@lens/react` 产物）内部已经用 `ResizeObserver`（观察 stage）+ `window.resize` 监听自己重算画布（`devicePixelRatio` 上限 1.75）。外面再加防抖、手动改 canvas 尺寸只会和它打架。掉帧先减 stage 数量。
 10. **DB 起不来也要开窗口**——5s 超时进降级模式（§3.1）。
 11. **玻璃可能静默不生效**——先查 `canvas.lg-canvas` 在不在、`canvas.dataset.gpuState` 是不是 `active`：`gpuState` 只有 `active`/`idle`/`suspended`/`restoring`（**没有 `fallback`**）；`idle` 且 stage 带 `fallback` 类 = 没有 WebGL，`idle` 但不带 `fallback` 类 = 被预算挤掉（配合 `onBudget` 确认）。别先怀疑 CSS（§7-② 有排查顺序）。
 12. **Electron 起了就崩（`0xC0000005`）先换 `--user-data-dir`**——实测：默认 profile（`%APPDATA%\Electron`）坏了会让 Electron 在 `whenReady()` 之前恒定崩溃，6 次偏移完全相同。换一个新目录立刻正常。别先怀疑版本、沙箱或编码（§7-②）。

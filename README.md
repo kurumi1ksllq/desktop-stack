@@ -12,7 +12,7 @@
 |---|---|
 | 决定技术栈 | ↓ 下面的「选型总表」 |
 | 照着施工 | **[`docs/STACK.md`](docs/STACK.md)** —— 完整施工图（架构 / 安全基线 / UI / 数据层 / 动效 / 测试 / 开工验证清单） |
-| 做界面（玻璃 + 控件） | **[`docs/LENS-UI.md`](docs/LENS-UI.md)** —— lens-ui 与 shadcn/ui 的分工、组件映射、迁移对照 |
+| 做界面（玻璃 + 控件） | **[`docs/LENS-UI.md`](docs/LENS-UI.md)** —— lens-ui（[GitHub 仓库](https://github.com/kurumi1ksllq/lens-ui)）两套现成产物（纯 CSS+JS / React）的装法与引入、与 shadcn/ui 的分工、组件映射、迁移对照；装法直接看 §5.1 |
 | 用数据层代码 | **[`db/`](db/)** —— Drizzle + `node:sqlite` 桥接、迁移器、生成器 |
 | 知道会踩什么坑 | [STACK.md §9](docs/STACK.md#9-会咬人的点) |
 
@@ -40,7 +40,7 @@
 |---|---|---|---|
 | 样式引擎 | Tailwind CSS | **4.3.5** | CSS 变量配置，无 `tailwind.config.ts` |
 | 基础组件 | shadcn/ui CLI | **4.24.1** | 结构、键盘、焦点、表单校验；**补齐 lens 没有的件** |
-| 玻璃与控件 | **`@lens/core`（MIT）** | 本机 fork | WebGL 实时折射 + 18 个控件；零框架依赖；见 [`LENS-UI.md`](docs/LENS-UI.md) |
+| 玻璃与控件 | **lens-ui：`@lens/css` / `@lens/react`（MIT）** | [GitHub 仓库](https://github.com/kurumi1ksllq/lens-ui)（不发 npm，`dist/` 自带两套现成产物） | WebGL 实时折射 + 18 个控件；React 版 core 已内联、peer 只要 `react` / `react-dom`，纯 CSS+JS 版自包含、零依赖；见 [`LENS-UI.md`](docs/LENS-UI.md) §5.1 |
 | 数据库 | `node:sqlite`（Node 内建） | — | 跑在独立 utilityProcess |
 | 查询 | Drizzle ORM `sqlite-proxy` | **0.45.4** | 不能用 `node-sqlite` 导出（0.45 没有） |
 | 校验 | Zod | **4.6.7** | |
@@ -75,7 +75,7 @@
 **MIT**。完整许可见 [`LICENSE`](LICENSE)。
 
 旧版这里是 GPL-2.0，因为曾经包含改编自上游 GPL-2.0 的纯 CSS 玻璃样式。
-那份文件已整体删除、视觉层换成 MIT 的 `@lens/core`，传染源消失，本仓库改回 MIT。
+那份文件已整体删除、视觉层换成 MIT 的 lens-ui（<https://github.com/kurumi1ksllq/lens-ui>），传染源消失，本仓库改回 MIT。
 沿革与已移除的第三方代码见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)。
 
 ---
