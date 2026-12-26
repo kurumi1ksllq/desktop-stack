@@ -2,7 +2,7 @@
 // 起因（issue #51）：run-electron.ps1 在 PowerShell 5.1 下解析失败
 // （"Unexpected token ')'" / "The string is missing the terminator"），
 // 而 README 让人直接跑这个脚本。
-// 注：run-electron.ps1 已随 lens-ui 迁移删除，scripts/ 下当前没有 .ps1 ——
+// 注：run-electron.ps1 已随旧视觉层迁移删除，scripts/ 下当前没有 .ps1 ——
 // 本脚本会走「跳过」分支。检查本身保留：仓库将来重新引入 .ps1 时它立刻恢复作用，
 // 且「编码契约」（含中文却没有 UTF-8 BOM 会被 5.1 吞字符）这条仍然值得留着。
 //

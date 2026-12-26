@@ -1,7 +1,6 @@
 # Third-party notices
 
-本仓库**已不再包含任何 GPL 代码**。视觉层换成 lens-ui（<https://github.com/kurumi1ksllq/lens-ui>，MIT）之后，
-原先改编自 GPL-2.0 上游的 `styles/liquid-glass.css` 已整体删除，
+本仓库**已不再包含任何 GPL 代码**。原先改编自 GPL-2.0 上游的 `styles/liquid-glass.css` 已整体删除，
 因此本仓库整体从 **GPL-2.0 改为 MIT**（见 `LICENSE`）。
 
 > 为什么这是一次许可证变更：旧版 `styles/liquid-glass.css` 改编自
@@ -16,7 +15,6 @@
 
 | 组件 | 来源 | 许可证 | 怎么用 |
 | --- | --- | --- | --- |
-| lens-ui（`@lens/core` 源码包；`@lens/css` / `@lens/react` 产物） | <https://github.com/kurumi1ksllq/lens-ui>（原 design-system） | **MIT** | 玻璃材质、WebGL 舞台、18 个控件 |
 | `shadcn/ui` | https://ui.shadcn.com | **MIT** | 表单、弹层、表格、布局等基础件 |
 | Tailwind CSS v4 | https://tailwindcss.com | **MIT** | 样式引擎 |
 | `node:sqlite` / Drizzle ORM | Node 内建 / https://orm.drizzle.team | MIT / Apache-2.0 | 数据层 |
@@ -34,7 +32,7 @@
 - 来源：https://gitee.com/greyd097/yzrt （目录 `纯CSS液态玻璃/`）
 - 许可证：**GPL-2.0**
 - 曾经在：`styles/liquid-glass.css`（437 行 / 17836 字节）
-- 删除原因：GPL-2.0 会传染，与闭源产品不兼容。视觉层改用 MIT 的 `@lens/core`。
+- 删除原因：GPL-2.0 会传染，与闭源产品不兼容。该文件已从仓库删除，不再引入替代的玻璃运行时包。
 
 ### 2. liquid-glass-js（MIT）
 
@@ -58,11 +56,8 @@
 
 `styles/liquid-glass.css` 删除后，这个目录已不存在。
 
-如果你是从旧版迁移过来的，把引用换成：
+如果你是从旧版迁移过来的，删掉对应引用，改用 Tailwind / shadcn 的样式体系或应用内自有 CSS：
 
 ```diff
 - @import "./styles/liquid-glass.css";
-+ @import "@lens/css/lens.css";   /* 纯 CSS+JS 产物；React 用 @import "@lens/react/styles.css"; */
 ```
-
-装法（从 GitHub 仓库 clone 后 `pnpm add file:../lens-ui/dist/css` 或 `file:../lens-ui/dist/react`）见 [`docs/LENS-UI.md`](docs/LENS-UI.md) §5.1；迁移对照表见同文 §6。

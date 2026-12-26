@@ -1,7 +1,7 @@
 {
   "name": "@kurumi1ksllq/desktop-stack",
   "version": "3.0.0",
-  "description": "桌面应用技术栈选型：一套定死的版本组合 + 实测踩坑 + Electron 环境坑。视觉层用 @lens/core（MIT），缺的组件走 shadcn/ui",
+  "description": "桌面应用技术栈选型：一套定死的版本组合 + 实测踩坑 + Electron 环境坑。界面组件走 shadcn/ui + Tailwind CSS",
   "type": "module",
   "files": [
     "docs/*.md",
@@ -34,8 +34,7 @@
     "design-system",
     "desktop",
     "tailwind",
-    "shadcn",
-    "lens-ui"
+    "shadcn"
   ],
   "license": "MIT",
   "repository": {

@@ -1,8 +1,8 @@
 # 发布流程
 
 这个仓库只发一个东西：`@kurumi1ksllq/desktop-stack`（`docs/` + `db/` + `scripts/`，见
-`package.json` 的 `files`）。迁移到 `@lens/core` 之后仓库里**已经没有 CSS 文件和示例页**——
-玻璃材质与控件由 `@lens/core` / `@lens/react` 提供，本仓库只留选型文档与自测脚本。
+`package.json` 的 `files`）。仓库里**没有 CSS 文件和示例页**，界面组件与样式由使用方
+按选型表用 Tailwind CSS + shadcn/ui 组合，本仓库只留选型文档、数据层代码与自测脚本。
 发布出过一次问题，所以把流程写下来。
 
 ## 出过什么问题

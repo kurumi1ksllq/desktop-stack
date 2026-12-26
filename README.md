@@ -12,7 +12,7 @@
 |---|---|
 | 决定技术栈 | ↓ 下面的「选型总表」 |
 | 照着施工 | **[`docs/STACK.md`](docs/STACK.md)** —— 完整施工图（架构 / 安全基线 / UI / 数据层 / 动效 / 测试 / 开工验证清单） |
-| 做界面（玻璃 + 控件） | **[`docs/LENS-UI.md`](docs/LENS-UI.md)** —— lens-ui（[GitHub 仓库](https://github.com/kurumi1ksllq/lens-ui)）两套现成产物（纯 CSS+JS / React）的装法与引入、与 shadcn/ui 的分工、组件映射、迁移对照；装法直接看 §5.1 |
+| 做界面（组件与样式） | **[`docs/STACK.md` §2](docs/STACK.md#2-ui)** —— shadcn/ui 预设 **`b51q0aZ4U`**（Rhea / Neutral / Teal / Inter）+ Tailwind CSS v4 组件分工、令牌与落地方式 |
 | 用数据层代码 | **[`db/`](db/)** —— Drizzle + `node:sqlite` 桥接、迁移器、生成器 |
 | 知道会踩什么坑 | [STACK.md §9](docs/STACK.md#9-会咬人的点) |
 
@@ -39,8 +39,8 @@
 | 层 | 选型 | 版本 | 备注 |
 |---|---|---|---|
 | 样式引擎 | Tailwind CSS | **4.3.5** | CSS 变量配置，无 `tailwind.config.ts` |
-| 基础组件 | shadcn/ui CLI | **4.24.1** | 结构、键盘、焦点、表单校验；**补齐 lens 没有的件** |
-| 玻璃与控件 | **lens-ui：`@lens/css` / `@lens/react`（MIT）** | [GitHub 仓库](https://github.com/kurumi1ksllq/lens-ui)（不发 npm，`dist/` 自带两套现成产物） | WebGL 实时折射 + 18 个控件；React 版 core 已内联、peer 只要 `react` / `react-dom`，纯 CSS+JS 版自包含、零依赖；见 [`LENS-UI.md`](docs/LENS-UI.md) §5.1 |
+| 基础组件 | shadcn/ui CLI | **4.24.1**（`base=aria`，React Aria 底座） | 结构、键盘、焦点、表单校验；交互控件统一从这里取 |
+| UI 预设 | **shadcn/ui 预设 `b51q0aZ4U`** | Style **Rhea** · Base **Neutral** · Theme **Teal** · Chart **Rose** · 字体 **Inter** · 图标 **Remix Icon** · 圆角 **Medium（0.625rem）** | 半透明菜单（Menu Default / Translucent，Accent Subtle）；预设链接与完整 `:root` / `.dark` 令牌见 [`STACK.md` §2.3](docs/STACK.md#23-样式) |
 | 数据库 | `node:sqlite`（Node 内建） | — | 跑在独立 utilityProcess |
 | 查询 | Drizzle ORM `sqlite-proxy` | **0.45.4** | 不能用 `node-sqlite` 导出（0.45 没有） |
 | 校验 | Zod | **4.6.7** | |
@@ -62,11 +62,10 @@
 
 ---
 
-## 开工前必须先做的三件事
+## 开工前必须先做的两件事
 
 1. **`pnpm view` 复核一遍版本号** —— 上表是 2026-12-10 的快照，上游随时发新版。
 2. **验 `node:sqlite`** —— 必须在 Electron 内跑，不能用普通 Node 代替（[STACK.md §7-①](docs/STACK.md#-数据库能不能用已实测通过)）。
-3. **验 lens 玻璃渲染** —— 看不到边缘弯折就是 WebGL 没起来（[STACK.md §7-②](docs/STACK.md#-lens-玻璃能不能渲染已实测通过)）。
 
 ---
 
@@ -75,7 +74,7 @@
 **MIT**。完整许可见 [`LICENSE`](LICENSE)。
 
 旧版这里是 GPL-2.0，因为曾经包含改编自上游 GPL-2.0 的纯 CSS 玻璃样式。
-那份文件已整体删除、视觉层换成 MIT 的 lens-ui（<https://github.com/kurumi1ksllq/lens-ui>），传染源消失，本仓库改回 MIT。
+那份文件已整体删除，传染源消失，本仓库改回 MIT。
 沿革与已移除的第三方代码见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)。
 
 ---
@@ -86,7 +85,6 @@
 desktop-stack/
 ├── docs/
 │   ├── STACK.md              ← 施工图：架构 / 安全 / UI / 数据 / 动效 / 测试 / 验证
-│   ├── LENS-UI.md            ← lens-ui × shadcn/ui 分工、组件映射、迁移对照
 │   └── release.md            ← 发布流程
 ├── db/
 │   ├── db.ts                 ← Drizzle + node:sqlite 桥接
@@ -99,4 +97,4 @@ desktop-stack/
 ```
 
 **没有 `src/`、没有 `dist/`、没有构建步骤。** 这里给的是选型与可拷的部件，不是一个脚手架 ——
-按 `docs/STACK.md` 的目录结构自己搭，把 `db/` 拿过去、UI 按 `docs/LENS-UI.md` 接。
+按 `docs/STACK.md` 的目录结构自己搭，把 `db/` 拿过去，UI 用 Tailwind CSS + shadcn/ui 搭。

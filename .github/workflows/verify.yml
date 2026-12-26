@@ -18,7 +18,7 @@ jobs:
   # 零依赖自测。这些脚本自己准备依赖（db/db.test.mjs 把 drizzle-orm 装进 db/.deps），
   # 所以这里不跑 pnpm/npm install。
   #
-  # 迁移到 lens-ui 之后，原「纯 CSS 玻璃」那套门禁（verify / verify.selftest /
+  # 旧视觉层移除后，原「纯 CSS 玻璃」那套门禁（verify / verify.selftest /
   # check-render / pack-check / shot）随文件一起删除，这里只保留还存在的检查。
   verify:
     runs-on: ubuntu-latest
