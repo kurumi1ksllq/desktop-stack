@@ -8,7 +8,7 @@
 ## 出过什么问题
 
 > 具体提交号与 tag 属于上游包的历史记录，本仓库的历史已压缩成一个初始提交、`git tag` 为空，
-> 因此下面只留事故形状，不引用不可查的 sha（`npm run release-check` 现在也会打印「仓库还没有任何 tag」）。
+> 因此下面只留事故形状，不引用不可查的 sha（`pnpm run release-check` 现在也会打印「仓库还没有任何 tag」）。
 
 曾经发生过这样一串：
 
@@ -53,7 +53,7 @@
    这个脚本自己的判据也要能红（临时 git 仓库里造场景，不动本仓库）：
 
    ```powershell
-   node scripts/release-check.selftest.mjs   # 9 个场景：7 个 git 场景 + 临时目录不泄漏 + 静态契约（scripts/ 无 shell 执行面）
+   node scripts/release-check.selftest.mjs   # 9 个场景：7 个 git 场景 + 临时目录不泄漏 + 静态契约（scripts/ 递归、多扩展名无 shell 执行面）
    node scripts/release-check.selftest.check.mjs   # 崩溃路径的清理验收（3 条判据）
    ```
 

@@ -19,7 +19,7 @@
  * 仓库本身不会被改动。
  */
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 
@@ -219,16 +219,99 @@ if (!noLeak) {
 // 「带元字符的版本号/tag 名不会被执行」这条，行为层测不到（见文件头的能力边界）。
 // 它靠的是一个静态事实：scripts/ 下所有 git 调用都是 execFileSync + 数组参数，
 // 没有任何一处走 shell。这条断言原先在 scripts/verify.mjs 里，那个文件已随迁移删除，
-// 所以在这里补回来 —— 不能只留一句注释说「由别处保证」，而别处已经不存在了。
+// 所以在这里补回来（issue #68：补齐递归子目录、.cjs/.ts 等扩展名与 exec 调用）。
+//
+// 自扫描注意：本文件也在 scripts/ 下会被自己扫到，所以下面凡是会被判为违规的测试载荷，
+// 一律用字符串拼接拆开写（如 'exec' + 'Sync'），注释和提示文案也不出现连写的调用字面量，
+// 否则断言会命中本文件自己的源码。
+const SCRIPT_CODE_EXT = /\.(?:mjs|js|cjs|ts|mts|cts)$/;
+
+function collectScriptFiles(dir) {
+  const out = [];
+  const walk = (cur) => {
+    for (const ent of readdirSync(cur, { withFileTypes: true })) {
+      const p = join(cur, ent.name);
+      if (ent.isDirectory()) walk(p);
+      else if (ent.isFile() && SCRIPT_CODE_EXT.test(ent.name)) out.push(p);
+    }
+  };
+  walk(dir);
+  return out.sort();
+}
+
+function shellExecReasons(src) {
+  const reasons = [];
+  // 同步 shell 调用：execSync 没有 RegExp 同名方法，带点或裸写都安全命中
+  const syncCall = new RegExp('exec' + 'Sync\\s*\\(');
+  if (syncCall.test(src)) reasons.push('用了同步 shell 执行');
+  if (/shell\s*:\s*true/.test(src)) reasons.push('显式开启了 shell 选项');
+
+  // 裸 exec 调用：RegExp 的 .exec 前面带点，不会被这里命中
+  const bareExec = new RegExp('(?<![\\w$.])' + 'exec' + '\\s*\\(');
+  if (bareExec.test(src)) reasons.push('裸调用 exec 走 shell');
+
+  // child_process 的命名空间（import * as cp / const cp = require(...)）上的 exec 调用
+  const nsSet = new Set();
+  for (const m of src.matchAll(/import\s+\*\s+as\s+([\w$]+)\s+from\s*['"](?:node:)?child_process['"]/g)) nsSet.add(m[1]);
+  for (const m of src.matchAll(/([\w$]+)\s*=\s*require\(\s*['"](?:node:)?child_process['"]\s*\)/g)) nsSet.add(m[1]);
+  for (const ns of nsSet) {
+    const esc = ns.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('(?<![\\w$])' + esc + '\\.' + 'exec' + '\\s*\\(');
+    if (re.test(src)) reasons.push(`${ns} 上调用 exec 走 shell`);
+  }
+
+  // child_process 的 exec 重命名导入（import { exec as run }）与 require 解构别名
+  const aliasNames = [];
+  for (const m of src.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"](?:node:)?child_process['"]/g)) {
+    for (const part of m[1].split(',')) {
+      const am = part.trim().match(/^exec\s+as\s+([\w$]+)$/);
+      if (am) aliasNames.push(am[1]);
+    }
+  }
+  for (const m of src.matchAll(/\{([^}]+)\}\s*=\s*require\(\s*['"](?:node:)?child_process['"]\s*\)/g)) {
+    for (const part of m[1].split(',')) {
+      const am = part.trim().match(/^exec\s*:\s*([\w$]+)$/);
+      if (am) aliasNames.push(am[1]);
+    }
+  }
+  for (const name of aliasNames) {
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('(?<![\\w$.])' + esc + '\\s*\\(');
+    if (re.test(src)) reasons.push(`别名 ${name} 调用 exec 走 shell`);
+  }
+  return reasons;
+}
+
 {
   const offenders = [];
-  for (const f of readdirSync(join(root, 'scripts')).filter((n) => n.endsWith('.mjs'))) {
-    const src = readFileSync(join(root, 'scripts', f), 'utf8');
-    // 注意：这两条的正则和提示文案都不能把「被禁的那段字面量」写进本文件，
-    // 否则本文件会命中自己（第一版就踩了这个坑）。提示文案一律不含那个字面量。
-    if (/execSync\s*\(/.test(src)) offenders.push(`${f}: 用了同步 shell 执行`);
-    if (/shell:\s*true/.test(src)) offenders.push(`${f}: 显式开启了 shell 选项`);
+  const scriptsDir = join(root, 'scripts');
+  for (const p of collectScriptFiles(scriptsDir)) {
+    const rel = relative(scriptsDir, p).split('\\').join('/');
+    for (const why of shellExecReasons(readFileSync(p, 'utf8'))) {
+      offenders.push(`scripts/${rel}: ${why}`);
+    }
   }
+
+  // 判据自检：保证上面几条检测器本身不是摆设（正例必须抓到，反例不许误伤 RegExp / execFileSync）
+  const cpSpec = '"node:child_pro' + 'cess"';
+  const detectorCases = [
+    { name: 'sync .mjs', src: 'exec' + 'Sync("ls")', want: true },
+    { name: 'sync 成员调用', src: 'x.exec' + 'Sync("ls")', want: true },
+    { name: 'bare exec', src: 'exec' + '("id")', want: true },
+    { name: 'namespace import', src: 'import * as cp from ' + cpSpec + ';\ncp.' + 'exec' + '("id")', want: true },
+    { name: 'namespace require', src: 'const cp = require(' + cpSpec + ');\ncp.' + 'exec' + '("id")', want: true },
+    { name: 'import alias', src: 'import { exec as run } from ' + cpSpec + ';\nrun("id")', want: true },
+    { name: 'require destructure alias', src: 'const { exec: runCmd } = require(' + cpSpec + ');\nrunCmd("id")', want: true },
+    { name: 'shell option', src: 'spawn("git", [], { ' + 'shell' + ': true })', want: true },
+    { name: 'RegExp exec 反例', src: 'const m = /a/.exec(s); SEMVER.exec(t); re.exec(u)', want: false },
+    { name: 'execFileSync 反例', src: 'execFileSync("git", ["status"], { encoding: "utf8" })', want: false },
+    { name: '注释单词反例', src: '// 不使用 exec 与同步接口\nconst x = 1', want: false },
+  ];
+  for (const c of detectorCases) {
+    const got = shellExecReasons(c.src).length > 0;
+    if (got !== c.want) offenders.push(`判据自检失败：${c.name}（期望 ${c.want}，实际 ${got}）`);
+  }
+
   const ok = offenders.length === 0;
   rows.push({ name: '静态契约：scripts/ 无 shell 执行面', ok, exit: null });
   if (!ok) {
